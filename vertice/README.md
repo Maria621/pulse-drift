@@ -37,7 +37,7 @@ O contador sob a posição usa quadros concluídos por segundo, verificados por 
 
 ## Outros perfis
 
-O [modo padrão](https://maria621.github.io/pulse-drift/vertice/) solicita WebGL 2 com suavização de bordas e densidade de até 1,6 pixel por pixel CSS. Quando o navegador indica uma limitação grave de desempenho ou não fornece WebGL 2, o renderizador em JavaScript usa a mesma pista e as mesmas carrocerias, com até 360 mil pixels, reflexos por vértice e sombras simplificadas.
+O [modo padrão](https://maria621.github.io/pulse-drift/vertice/) solicita WebGL 2 com suavização de bordas e densidade de até 1,6 pixel por pixel CSS. Se o contador exibir CPU, a resolução interna se adapta à taxa de quadros. Quando o navegador indica uma limitação grave de desempenho ou não fornece WebGL 2, o renderizador em JavaScript usa a mesma pista e as mesmas carrocerias, com até 360 mil pixels, reflexos por vértice e sombras simplificadas.
 
 O [modo WebGL completo](https://maria621.github.io/pulse-drift/vertice/?graphics=full&v=6) também aceita WebGL emulado, que pode ser lento. Se WebGL 2 não estiver disponível, permanece a opção por software. Ambos os modos compartilham os recordes locais.
 

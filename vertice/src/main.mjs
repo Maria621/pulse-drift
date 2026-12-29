@@ -10,7 +10,7 @@ import {
   dt,
   clamp,
 } from "./race.mjs?v=6";
-import { view } from "./view.mjs?v=6";
+import { view } from "./view.mjs?v=6.1";
 import { activate, effect, motor } from "./audio.mjs?v=6";
 const $ = (id) => document.getElementById(id);
 const dlg = document.querySelector("dialog");

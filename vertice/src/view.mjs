@@ -26,13 +26,16 @@ export function view(canvas) {
       })
     : null;
   const cpu = context ? null : software(canvas);
+  // Without WebGL, scale the fallback too. Avoid paying for a full-size
+  // depth buffer before the first measurement on very slow devices.
+  if (cpu) ratio = Math.min(1, Math.sqrt(155000 / (innerWidth * innerHeight)));
   canvas.dataset.mode = context ? "webgl" : "software";
   const camera = new T.PerspectiveCamera(56, 1, 0.12, 680);
   function resize() {
     if (gpu) {
       gpu.setPixelRatio(adaptive ? ratio : Math.min(1.6, devicePixelRatio));
       gpu.setSize(innerWidth, innerHeight, false);
-    } else cpu.resize(innerWidth, innerHeight);
+    } else cpu.resize(innerWidth * ratio, innerHeight * ratio);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -120,16 +123,15 @@ export function view(canvas) {
     completed += count;
     if (time - sampleStart >= 1) {
       const fps = completed / (time - sampleStart);
-      meter.textContent = Math.round(fps) + " FPS";
+      meter.textContent = (cpu ? "CPU · " : "") + Math.round(fps) + " FPS";
       if (
-        adaptive &&
-        gpu &&
+        (adaptive || cpu) &&
         document.visibilityState === "visible" &&
         !pending
       ) {
         const floor = Math.min(
           1,
-          Math.sqrt(103000 / (innerWidth * innerHeight)),
+          Math.sqrt((cpu ? 86000 : 103000) / (innerWidth * innerHeight)),
         );
         const next = clamp(
           ratio * (fps < 20 ? 0.62 : fps < 32 ? 0.87 : fps > 44 ? 1.09 : 1),
@@ -188,7 +190,7 @@ export function view(canvas) {
     );
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    const compact = adaptive && ratio < 0.8;
+    const compact = !!cpu || (adaptive && ratio < 0.8);
     animate(p.s, time, compact);
     for (const c of r.cars) {
       const { body, jets, shadow, wheels, hull, distant } = objects[c.id];
@@ -253,8 +255,8 @@ export function view(canvas) {
       "translateY(" + clamp(Math.tan(pitch) * 76, -58, 0) + "vh)";
     if (!reduced) flow(p, r.time, elapsed, menu);
     if (cpu) {
-      cpu.render(scene, camera);
       sample(time, 1, reset);
+      cpu.render(scene, camera);
     } else {
       gpu.render(scene, camera);
       pending = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
