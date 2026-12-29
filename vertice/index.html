@@ -10,7 +10,7 @@
     <link rel="preload" as="image" href="fascia.webp" />
     <link rel="preload" as="image" href="terrain.webp" />
     <title>Pulse Drift • Vértice 3D</title>
-    <link rel="stylesheet" href="style.css?v=5" />
+    <link rel="stylesheet" href="style.css?v=6" />
   </head>
   <body>
     <div id="sky"></div>
@@ -18,7 +18,7 @@
     <canvas id="airflow" aria-hidden="true"></canvas>
     <section id="garage">
       <div class="brand">
-        <small>VÉRTICE　/　GT SERIES III</small>
+        <small>VÉRTICE　/　APEX</small>
         <h1>PULSE<br /><em>DRIFT</em></h1>
       </div>
       <div class="setup">
@@ -37,7 +37,7 @@
       </div>
     </section>
     <section id="hud" hidden>
-      <div id="pos"></div>
+      <div id="standing"><span id="pos"></span><small id="fps"></small></div>
       <aside id="radar" aria-label="Rivais à frente e atrás">
         <div id="field"></div>
         <span id="gap"></span>
@@ -72,6 +72,6 @@
       <p></p>
       <div id="actions"></div>
     </dialog>
-    <script type="module" src="src/main.mjs?v=5"></script>
+    <script type="module" src="src/main.mjs?v=6"></script>
   </body>
 </html>

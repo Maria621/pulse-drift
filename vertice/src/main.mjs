@@ -1,4 +1,4 @@
-import { ready } from "./assets.mjs?v=5";
+import { ready } from "./assets.mjs?v=6";
 import {
   paint,
   race,
@@ -9,9 +9,9 @@ import {
   models,
   dt,
   clamp,
-} from "./race.mjs?v=5";
-import { view } from "./view.mjs?v=5";
-import { activate, effect, motor } from "./audio.mjs?v=5";
+} from "./race.mjs?v=6";
+import { view } from "./view.mjs?v=6";
+import { activate, effect, motor } from "./audio.mjs?v=6";
 const $ = (id) => document.getElementById(id);
 const dlg = document.querySelector("dialog");
 const render = view(document.querySelector("canvas"));
@@ -40,7 +40,7 @@ function change(next) {
     $(id).classList.remove("active");
 }
 function best(t) {
-  const key = "vertice.time." + stage;
+  const key = "vertice.apex.time." + stage;
   try {
     let value = Number(localStorage.getItem(key));
     if (t && (!value || t < value)) {
@@ -65,7 +65,9 @@ function garage() {
     (r.road.length / 1000).toFixed(2).replace(".", ",") +
     " km · " +
     r.road.lips.length +
-    " saltos";
+    " saltos · " +
+    r.road.gates.length +
+    " desvios";
   $("best").textContent = best();
 }
 function start() {
@@ -93,7 +95,7 @@ function pause() {
   if (mode === "play")
     modal(
       "Corrida pausada",
-      "Setas ou A/D para virar. S freia, Espaço ativa o nitro. No ar, use Q ou E para fazer uma manobra.",
+      "Desvie das barreiras. Cruze as setas verdes em sequência para ganhar nitro. Setas ou A/D para virar. S freia, Espaço ativa o nitro. No ar, use Q ou E para fazer uma manobra.",
       [
         ["Continuar", () => change("play")],
         ["Reiniciar", start],
@@ -109,6 +111,10 @@ function finish() {
       " · " +
       clock(r.time) +
       "\n" +
+      r.p.clean +
+      " de " +
+      r.road.gates.length +
+      " passagens limpas\n" +
       r.p.flightCount +
       " saltos · " +
       r.p.points +
@@ -156,7 +162,7 @@ $("sound").onclick = () => {
 $("help").onclick = () =>
   modal(
     "Como pilotar",
-    "O carro acelera sozinho. Use A/D ou as setas para virar e S para frear. Pegue o vácuo atrás dos rivais para recarregar o nitro e segure Espaço para ultrapassar.\n\nAs faixas verdes levam às rampas. No ar, use Q para girar ou E para fazer um parafuso. Cada manobra completa rende 32 de nitro. O anel verde marca o pouso.\n\nO radar mostra sua posição com uma borda branca. ▲ indica o rival mais próximo à frente e ▼ indica que ele vem atrás.\n\nNo celular, use os controles na tela.",
+    "O carro acelera sozinho. Use A/D ou as setas para virar e S para frear. Pegue o vácuo atrás dos rivais para recarregar o nitro e segure Espaço para ultrapassar.\n\nDesvie das barreiras laranja. Passe sobre as setas verdes em sequência para ganhar até 14 de nitro por passagem. No ar, use Q para girar ou E para fazer um parafuso. Cada manobra completa rende 32 de nitro. O anel verde marca o pouso.\n\nO radar mostra sua posição com uma borda branca. ▲ indica o rival mais próximo à frente e ▼ indica que ele vem atrás.\n\nNo celular, use os controles na tela.",
     [["Voltar", garage]],
   );
 $("start").onclick = start;
@@ -247,6 +253,7 @@ function hud() {
   radar();
   const p = r.p,
     a = p.air,
+    gate = r.road.gates[p.nextGate],
     lip = r.road.lips.find((s) => s > p.s);
   label("pos", rank(r) + "º / 6");
   $("sector").textContent = r.road.name + "  ·  " + clock(r.time);
@@ -263,15 +270,27 @@ function hud() {
     "toast",
     countdown > 0
       ? "Largada · " + Math.ceil(countdown)
-      : r.until > r.time
-        ? r.notice
-        : r.time < 3
-          ? "←  Direção  →　·　Espaço para nitro"
-          : lip - p.s < 145
-            ? "Rampa em " + Math.ceil(lip - p.s) + " m"
-            : p.s > r.road.length - 150
-              ? "Chegada em " + Math.ceil(r.road.length - p.s) + " m"
-              : "",
+      : gate &&
+          gate.s - p.s < 115 &&
+          !a &&
+          (gate.s - p.s < 76 || r.until <= r.time)
+        ? (gate.side > 0
+            ? "Direita →"
+            : gate.side < 0
+              ? "← Esquerda"
+              : "← Escolha o lado →") +
+          " · " +
+          Math.ceil(gate.s - p.s) +
+          " m"
+        : r.until > r.time
+          ? r.notice
+          : r.time < 3
+            ? "←  Direção  →　·　Espaço para nitro"
+            : lip - p.s < 145
+              ? "Rampa em " + Math.ceil(lip - p.s) + " m"
+              : p.s > r.road.length - 150
+                ? "Chegada em " + Math.ceil(r.road.length - p.s) + " m"
+                : "",
   );
   $("flight").hidden = !a;
   if (a)

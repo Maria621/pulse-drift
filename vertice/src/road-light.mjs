@@ -1,3 +1,4 @@
+import { atlas } from "./geometry.mjs?v=6";
 import { CanvasTexture, Float32BufferAttribute } from "../vendor/three.mjs";
 
 // Bake static guardrail shadows, tree silhouettes and rubber wear once.
@@ -63,7 +64,22 @@ export function lightMap(zone) {
       c.fill();
     }
   }
+  // Pack two scales of aggregate and fine grit into the spare channel.
+  // Derive the grain in lane space so it follows the sweep of a corner.
+  const pixels = atlas.pixels;
+  if (pixels) {
+    const image = c.getImageData(0, 0, 512, 1536);
+    const grain = (x, y) => pixels[4 * ((y & 511) * 1024 + (x & 511))];
+    for (let y = 0, i = 3; y < 1536; y++)
+      for (let x = 0; x < 512; x++, i += 4) {
+        const coarse = grain(x * 1.5, y * 1.5);
+        const fine = grain(x * 4, y * 4);
+        image.data[i] = fine * 0.62 + coarse * 0.37 + (random() - 0.5) * 24;
+      }
+    c.putImageData(image, 0, 0);
+  }
   const texture = new CanvasTexture(canvas);
+  texture.premultiplyAlpha = false;
   texture.flipY = false;
   texture.wrapT = 1000; // RepeatWrapping
   return texture;

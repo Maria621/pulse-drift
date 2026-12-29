@@ -139,7 +139,12 @@ nav {
   border-radius: 12px;
   padding: 10px 16px;
 }
-#pos {
+#fps {
+  display: block;
+  font: 700 11px monospace;
+  color: #84ffe5;
+}
+#standing {
   font-size: 22px;
   left: 2vw;
   top: 2.5vh;
@@ -327,7 +332,7 @@ dialog p {
   #hud #dash {
     bottom: auto;
     left: 2vw;
-    top: calc(2.5vh + 60px);
+    top: calc(2.5vh + 69px);
     transform: none;
     width: 126px;
   }
@@ -340,7 +345,7 @@ dialog p {
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   #hud #dash {
-    top: 14vh;
+    top: calc(2.5vh + 54px);
     width: 102px;
   }
   #hud #toast {

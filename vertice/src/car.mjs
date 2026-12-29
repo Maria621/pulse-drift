@@ -1,6 +1,6 @@
-import { panels } from "./surfaces.mjs?v=5";
+import { panels } from "./surfaces.mjs?v=6";
 import * as T from "../vendor/three.mjs";
-import { batch, group } from "./geometry.mjs?v=5";
+import { batch, group } from "./geometry.mjs?v=6";
 const alloy = 0xe4e8eb,
   dark = 0x0d1119,
   trim = 0x232731,
@@ -331,6 +331,46 @@ export function car(parent, type, paint, detail = true) {
       return curve(points, detail ? 2 : 1);
     });
     skin(g, outer, paint);
+    // Follow the compound curves of the door instead of planar decals.
+    if (detail) {
+      const panel = outer.filter((row) => Math.abs(row[0][2]) < 0.82);
+      const offset = ([x, y, z], dy, dz) => [x + side * 0.006, y + dy, z + dz];
+      for (const row of [panel[0], panel.at(-1)]) {
+        skin(
+          g,
+          row
+            .slice(12, 24)
+            .map((p) => [offset(p, 0, -0.005), offset(p, 0, 0.005)]),
+          trim,
+          0,
+        );
+      }
+      skin(
+        g,
+        panel.map((row) => [offset(row[22], 0, 0), offset(row[22], 0.012, 0)]),
+        dark,
+        0,
+      );
+      const handle = panel.reduce((best, row) =>
+        Math.abs(row[0][2] - 0.39) < Math.abs(best[0][2] - 0.39) ? row : best,
+      )[16];
+      ball(dark, ...offset(handle, 0.01, 0), 0.024, 0.029, 0.108, 0, 10);
+      box(alloy, ...offset(handle, 0.017, 0), 0.051, 0.02, 0.174, 1);
+      // Clear projector lens, stepped reflector and polished outer bezel.
+      if (muscle) {
+        const x = side * 0.71;
+        cylinder(dark, x, 0.272, -2.409, 0.093, 0.096, 0.082, 18, 0, pi / 2);
+        for (const [radius, z, c, k] of [
+          [0.087, -2.443, dark, 0],
+          [0.072, -2.452, alloy, 1],
+          [0.058, -2.461, 0x482009, 2],
+          [0.043, -2.469, 0xff9c3a, 3],
+        ]) {
+          cylinder(c, x, 0.272, z, radius, radius, 0.015, 18, k, pi / 2);
+        }
+        ball(0xffefbd, x, 0.272, -2.478, 0.023, 0.023, 0.013, 3, 8);
+      }
+    }
     // Sculpt the hood along the body sections. A fine panel seam follows the ridge.
     const bonnet = frames.filter(([z]) => z <= (muscle ? -0.89 : -1.04));
     const line = bonnet.map(([z, w, h, y], i) => {
@@ -951,19 +991,29 @@ export function car(parent, type, paint, detail = true) {
         );
     }
   } else box(0xb0bdc8, 0, 0.427, 2.344, 0.312, 0.027, 0.008);
-  if (gt) box(0x11171e, 0, 1.203, 2.04, 2.158, 0.044, 0.28, 1, 0.058);
-  else
-    box(
-      muscle ? dark : trim,
-      0,
-      deck + 0.024,
-      2.138,
-      1.886,
-      0.041,
-      0.163,
-      1,
-      0.11,
-    );
+  // Swept airfoil, raised tips and a narrow stop light in the trailing edge.
+  const span = gt ? 1.076 : 0.959;
+  const level = gt ? 1.201 : deck + 0.034;
+  const foil = Array.from({ length: detail ? 33 : 13 }, (_, i) => {
+    const u = (2 * i) / (detail ? 32 : 12) - 1;
+    const x = u * span,
+      z = (gt ? 2.05 : 2.144) - 0.133 * u ** 4;
+    const y = level + (gt ? 0.036 : 0.069) * u ** 4;
+    const chord = (gt ? 0.31 : 0.223) * (1 - 0.23 * u * u);
+    return [
+      [x, y - 0.016, z + chord * 0.5],
+      [x, y - 0.034, z - chord * 0.42],
+      [x, y - 0.009, z - chord * 0.53],
+      [x, y + 0.018, z - chord * 0.32],
+      [x, y + 0.023, z + chord * 0.17],
+      [x, y + 0.046, z + chord * 0.55],
+      [x, y - 0.016, z + chord * 0.5],
+    ];
+  });
+  skin(g, foil, dark, 1);
+  for (const end of [foil[0], foil.at(-1)])
+    for (let i = 1; i < 5; i++) quad(trim, end[0], end[i], end[i + 1], end[0]);
+  box(red, 0, level + 0.006, gt ? 2.222 : 2.269, 0.508, 0.024, 0.012, 3);
   let distant;
   if (far) {
     far.box(paint, 0, deck * 0.6, 2.17, 1.864, deck * 0.79, 0.171, 1);

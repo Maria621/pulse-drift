@@ -1,9 +1,9 @@
-import { mapRoad } from "./road-light.mjs?v=5";
-import { panels } from "./surfaces.mjs?v=5";
-import { point, cone, span } from "./details.mjs?v=5";
+import { mapRoad } from "./road-light.mjs?v=6";
+import { panels } from "./surfaces.mjs?v=6";
+import { point, cone, span, chicane, gallery } from "./details.mjs?v=6";
 import * as T from "../vendor/three.mjs";
-import { batch, group } from "./geometry.mjs?v=5";
-export { point } from "./details.mjs?v=5";
+import { batch, group } from "./geometry.mjs?v=6";
+export { point } from "./details.mjs?v=6";
 export function world(scene, road) {
   const zone = road.index;
   let seed = 317 + zone;
@@ -32,6 +32,13 @@ export function world(scene, road) {
           k,
         );
       const slope = road.lips.some((p) => s >= p - 64 && s < p);
+      if (
+        road.gates.some(
+          (gate, i) => i % 3 === 0 && s >= gate.s - 53 && s < gate.s - 13,
+        ) &&
+        s % 10 === 0
+      )
+        gallery(fine, road, s, accent);
       stripe(-8, 8, 0, slope ? 0x263045 : wood, 4);
       distant.quad(
         slope ? 0x263045 : wood,
@@ -445,6 +452,8 @@ export function world(scene, road) {
         }
       meshes.push({ mesh: g.finish(), start });
     }
+    for (const gate of road.gates)
+      if (gate.s >= start && gate.s < start + 60) chicane(fine, road, gate);
     const plants = leaves.finish();
     if (plants) meshes.push({ mesh: plants, start, grove: true });
     if (fine.populated())
@@ -503,20 +512,42 @@ export function world(scene, road) {
     -Math.PI / 2,
   );
   const water = floor.finish();
-  water.renderOrder = 3;
-  return (s, time) => {
+  water.renderOrder = 24;
+  return (s, time, compact = false) => {
     const center = road.at(s);
     water.position.set(center.x, 0, center.z);
 
     for (const o of meshes) {
       const simplified =
-        o.start > s + 188 &&
-        !road.lips.some((l) => o.start > l - 143 && o.start < l + 282) &&
+        o.start > s + (compact ? 102 : 165) &&
+        !road.lips.some(
+          (l) =>
+            o.start > l - 130 &&
+            o.start < l + 282 &&
+            (s >= l - 96 || o.start < l),
+        ) &&
         o.start + 60 < road.length;
+      // Front-to-back opaque batches limit fragment shading behind ridges.
+      o.mesh.renderOrder = o.grove
+        ? 30
+        : Math.max(0, Math.floor((o.start - s) / 60)) * 2 +
+          (o.pavement || o.far ? 0 : 1);
       o.mesh.visible =
         (o.far ? simplified : !o.pavement || !simplified) &&
-        o.start > s - (o.pavement ? 88 : 180) &&
-        o.start < s + (o.fine ? 172 : o.grove ? 340 : 540);
+        o.start > s - (o.pavement || o.fine ? 83 : 121) &&
+        o.start <
+          s +
+            (o.fine
+              ? compact
+                ? 135
+                : 172
+              : o.grove
+                ? compact
+                  ? 211
+                  : 340
+                : compact
+                  ? 395
+                  : 540);
     }
     for (const o of rotors) {
       o.rotor.visible = o.start > s - 75 && o.start < s + 490;

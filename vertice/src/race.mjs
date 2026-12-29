@@ -1,3 +1,4 @@
+import { gatesFor, blocked, crossGate } from "./gates.mjs?v=6";
 export const gapLength = 108;
 export const tracks = [
   {
@@ -92,7 +93,7 @@ export function track(index) {
       gap: a.gap,
     };
   }
-  return { ...spec, index, at };
+  return { ...spec, index, at, gates: gatesFor(index) };
 }
 export function flight(v, rise) {
   const slope = rise / 32,
@@ -125,6 +126,9 @@ export function race(index, model = 0) {
     cool: 0,
     goal: i % 2 ? -3 : 3,
     flightCount: 0,
+    nextGate: 0,
+    clean: 0,
+    combo: 0,
     longest: 0,
     highest: 0,
   }));
@@ -179,6 +183,11 @@ export function rival(r, c) {
     let best = Infinity;
     for (const lane of [-4.95, -1.65, 1.65, 4.95]) {
       let cost = Math.abs(c.x - lane) * 0.39 + Math.abs(lane - apex) * 0.27;
+      const gate = r.road.gates[c.nextGate];
+      if (gate && gate.s - c.s < 94) {
+        if (blocked(gate, lane)) cost += 30;
+        else if (Math.abs(lane) > 4) cost -= 2;
+      }
       if (c.goal === lane) cost -= 0.75;
       for (const o of others) {
         const ds = o.s - c.s,
@@ -235,6 +244,7 @@ function advance(r, c, input) {
   const road = r.road,
     m = models[c.model],
     player = c === r.p;
+  const previous = c.s;
   const here = road.at(c.s);
   c.shock = Math.max(0, c.shock - dt);
   if (!c.air) {
@@ -320,6 +330,15 @@ function advance(r, c, input) {
     }
     c.x = Math.sign(c.x) * 6.64;
     c.vx *= -0.22;
+  }
+  while (road.gates[c.nextGate]?.s <= previous) c.nextGate++;
+  const gate = road.gates[c.nextGate];
+  if (gate && c.s >= gate.s) {
+    const result = crossGate(c, gate);
+    if (player) {
+      note(r, result);
+      r.until = r.time + 0.75;
+    }
   }
   if (c.s >= road.length) c.finished = r.time;
 }

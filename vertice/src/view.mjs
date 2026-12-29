@@ -1,29 +1,36 @@
-import { lightMap } from "./road-light.mjs?v=5";
-import { airflow } from "./flow.mjs?v=5";
-import { follow } from "./camera.mjs?v=5";
+import { lightMap } from "./road-light.mjs?v=6";
+import { airflow } from "./flow.mjs?v=6";
+import { follow } from "./camera.mjs?v=6";
 import * as T from "../vendor/three.mjs";
-import { batch, group, uniforms, contactMaterial } from "./geometry.mjs?v=5";
-import { world, point } from "./map.mjs?v=5";
-import { car } from "./car.mjs?v=5";
-import { software } from "./cpu.mjs?v=5";
-import { paint, clamp, displayDistance } from "./race.mjs?v=5";
+import { batch, group, uniforms, contactMaterial } from "./geometry.mjs?v=6";
+import { world, point } from "./map.mjs?v=6";
+import { car } from "./car.mjs?v=6";
+import { software } from "./cpu.mjs?v=6";
+import { paint, clamp, displayDistance } from "./race.mjs?v=6";
 export function view(canvas) {
+  const profile = new URLSearchParams(location.search).get("graphics");
+  const adaptive = profile === "auto";
+  let ratio = 1;
   const context = canvas.getContext("webgl2", {
     alpha: true,
-    antialias: true,
+    antialias: !adaptive,
     powerPreference: "high-performance",
-    failIfMajorPerformanceCaveat:
-      new URLSearchParams(location.search).get("graphics") !== "full",
+    failIfMajorPerformanceCaveat: profile !== "full" && !adaptive,
   });
   const gpu = context
-    ? new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+    ? new T.WebGLRenderer({
+        canvas,
+        context,
+        alpha: true,
+        antialias: !adaptive,
+      })
     : null;
   const cpu = context ? null : software(canvas);
   canvas.dataset.mode = context ? "webgl" : "software";
   const camera = new T.PerspectiveCamera(56, 1, 0.12, 680);
   function resize() {
     if (gpu) {
-      gpu.setPixelRatio(Math.min(1.6, devicePixelRatio));
+      gpu.setPixelRatio(adaptive ? ratio : Math.min(1.6, devicePixelRatio));
       gpu.setSize(innerWidth, innerHeight, false);
     } else cpu.resize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
@@ -97,21 +104,65 @@ export function view(canvas) {
     Math.PI / 2,
   );
   const ring = landing.finish();
-  // Keep controls and the race clock responsive even when a slow GPU is
-  // still processing the last frame. Never queue a backlog of stale poses.
-  let pending = null,
-    submittedAt = 0,
+  // Overlap CPU preparation with GPU execution, with one outstanding frame on slower devices.
+  let pending = null;
+  const meter = document.getElementById("fps");
+  let sampleStart = 0,
+    completed = 0,
     lastDraw = 0;
+  function sample(time, count, reset) {
+    if (reset || !sampleStart) {
+      sampleStart = time;
+      completed = 0;
+      meter.textContent = "";
+      return;
+    }
+    completed += count;
+    if (time - sampleStart >= 1) {
+      const fps = completed / (time - sampleStart);
+      meter.textContent = Math.round(fps) + " FPS";
+      if (
+        adaptive &&
+        gpu &&
+        document.visibilityState === "visible" &&
+        !pending
+      ) {
+        const floor = Math.min(
+          1,
+          Math.sqrt(103000 / (innerWidth * innerHeight)),
+        );
+        const next = clamp(
+          ratio * (fps < 20 ? 0.62 : fps < 32 ? 0.87 : fps > 44 ? 1.09 : 1),
+          floor,
+          1,
+        );
+        if (Math.abs(next - ratio) > 0.01) {
+          ratio = next;
+          resize();
+        }
+      }
+      sampleStart = time;
+      completed = 0;
+    }
+  }
   function busy(time, force) {
-    if (!pending) return false;
-    if (
-      !force &&
-      time - submittedAt < 0.25 &&
-      context.clientWaitSync(pending, 0, 0) === context.TIMEOUT_EXPIRED
-    )
-      return true;
-    context.deleteSync(pending);
-    pending = null;
+    let count = 0;
+    if (pending) {
+      const fence = pending;
+      const status = context.clientWaitSync(fence, 0, 0);
+      if (status === context.TIMEOUT_EXPIRED && !force) {
+        sample(time, 0, false);
+        return true;
+      }
+      if (
+        status === context.CONDITION_SATISFIED ||
+        status === context.ALREADY_SIGNALED
+      )
+        count++;
+      context.deleteSync(pending);
+      pending = null;
+    }
+    sample(time, count, force);
     return false;
   }
   canvas.addEventListener("webglcontextlost", (event) => {
@@ -126,7 +177,19 @@ export function view(canvas) {
     prepare(r);
     const { road, p } = r,
       a = road.at(p.s);
-    animate(p.s, time);
+    const { pitch, yaw } = updateCamera(
+      camera,
+      r,
+      menu,
+      time,
+      elapsed,
+      reset,
+      reduced,
+    );
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const compact = adaptive && ratio < 0.8;
+    animate(p.s, time, compact);
     for (const c of r.cars) {
       const { body, jets, shadow, wheels, hull, distant } = objects[c.id];
       const showcase = menu && c.id > 0 && c.id < 3;
@@ -143,21 +206,21 @@ export function view(canvas) {
       // Preserve the silhouette and lamp textures as mechanical details
       // drop below a pixel. Hysteresis avoids flickering at the boundary.
       if (distant) {
-        distant.visible = distance - p.s > (distant.visible ? 23 : 27);
+        distant.visible =
+          !menu &&
+          distance - p.s > (distant.visible ? 23 : 27) * (compact ? 0.58 : 1);
         hull.visible = !distant.visible;
       }
       // A wheel's outer face is hidden behind the tire from the opposite side.
+      // Signed distance to the centre plane in the rotated vehicle frame.
+      const heading = at.angle + c.yaw;
       const sideView =
-        (p.x - c.x) * Math.cos(c.yaw) + (distance - p.s + 7) * Math.sin(c.yaw);
+        (camera.position.x - at.x) * Math.cos(heading) +
+        (camera.position.z - at.z) * Math.sin(heading) -
+        lateral * Math.cos(c.yaw);
       for (const { pivot, rim, side } of wheels) {
         pivot.visible = hull.visible;
-        rim.visible =
-          menu ||
-          !!p.air ||
-          !!c.air ||
-          Math.abs(at.angle - a.angle) > 0.04 ||
-          Math.abs(c.yaw) > 0.04 ||
-          side * sideView > 0.15;
+        rim.visible = menu || !!c.air || side * sideView > 0.86;
         if (pivot.position.z < 0) pivot.rotation.y = -c.yaw * 0.96;
         rim.rotation.x = -distance / 0.36;
       }
@@ -185,26 +248,16 @@ export function view(canvas) {
       ring.position.set(...point(road.at(p.air.lip + p.air.range), p.x));
     uniforms.biome.value = stage;
     uniforms.seconds.value = time;
-    const { pitch, yaw } = updateCamera(
-      camera,
-      r,
-      menu,
-      time,
-      elapsed,
-      reset,
-      reduced,
-    );
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
     sky.style.backgroundPositionX = 50 + 24 * Math.sin(yaw) + "%";
     sky.style.transform =
       "translateY(" + clamp(Math.tan(pitch) * 76, -58, 0) + "vh)";
     if (!reduced) flow(p, r.time, elapsed, menu);
-    if (cpu) cpu.render(scene, camera);
-    else {
+    if (cpu) {
+      cpu.render(scene, camera);
+      sample(time, 1, reset);
+    } else {
       gpu.render(scene, camera);
       pending = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      submittedAt = time;
     }
   };
 }

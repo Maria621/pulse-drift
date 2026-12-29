@@ -1,4 +1,4 @@
-import { loadImage } from "./assets.mjs?v=5";
+import { loadImage } from "./assets.mjs?v=6";
 import * as T from "../vendor/three.mjs";
 // Each batch shares one material. Surface IDs select paint, glass, lights and paving.
 export function batch(parent) {
@@ -154,7 +154,7 @@ function shaderFor(flags) {
  attribute vec3 tint;
  attribute float surface;
  varying vec3 vColor,N,P;
- varying float kind;
+ varying float kind;varying float haze;
  void main(){
  #if PAVEMENT
  roadCoord=lane;
@@ -162,6 +162,12 @@ function shaderFor(flags) {
  vColor=tint;kind=surface;
  N=normalize(mat3(modelMatrix)*normal);
  vec4 world=modelMatrix*vec4(position,1.0);
+ haze=smoothstep(44.,540.,length(cameraPosition-world.xyz))*.95;
+ #if !COAT && !LAND
+ vec3 normalLit=dot(N,cameraPosition-world.xyz)<0.?-N:N;
+ float direct=max(0.,dot(normalLit,normalize(vec3(-.69,.78,.22))));
+ if(surface<2.5||surface>3.5)vColor*=vec3(.59,.62,.69)+vec3(.52,.51,.45)*direct;
+ #endif
  P=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;
  }`,
     fragmentShader: `
@@ -173,12 +179,12 @@ function shaderFor(flags) {
  uniform float biome,seconds;
 
  varying vec3 vColor,N,P;
- varying float kind;
+ varying float kind;varying float haze;
  vec3 tile(vec2 pos,vec2 cell){
  vec2 a=abs(fract(pos*.5)*2.-1.);
  return texture2D(terrain,(cell+.012+.976*a)*.5).rgb;
  }
- float noise(vec2 a){return fract(52.982*fract(dot(floor(a),vec2(.06711,.005837))));}
+
  void main(){
  vec3 n=normalize(N),eye=normalize(cameraPosition-P);
  if(dot(n,eye)<0.)n=-n;
@@ -189,8 +195,11 @@ function shaderFor(flags) {
  float sun=max(0.,dot(n,light));
 
  float grazing=1.-clamp(dot(n,eye),0.,1.);float rim=grazing*grazing*grazing;
+ #if COAT || LAND
  vec3 c=vColor*(vec3(.59,.62,.69)+vec3(.52,.51,.45)*sun);
- float d=length(cameraPosition-P);
+ #else
+ vec3 c=vColor;
+ #endif
  #if COAT
  if(kind>.5&&kind<2.5){
  float glint=pow(max(dot(light,r),0.),72.);
@@ -215,19 +224,20 @@ function shaderFor(flags) {
  c*=.68+.43*smoothstep(-.48,.4,n.y);
  }
  c+=glint*.94;
+ // Shoulder roll-off preserves the hue of sunlit paint.
+ vec3 highlight=max(c-.79,vec3(0.));
+ c=min(c,vec3(.79))+.25*highlight/(.25+highlight);
+
  }
  #endif
  if(kind>2.5&&kind<3.5)c=vColor*1.19;
  #if PAVEMENT
+ vec4 roadTex=texture2D(shade,roadCoord);
  if(kind>3.5&&kind<4.5){
- vec2 p=P.xz*.215;
- vec3 stone=tile(p,vec2(0.));
- float tread=tile(p*.33,vec2(0.)).r;
- float detail=(noise(P.xz*vec2(25.,58.))-.5)*(1.-smoothstep(8.,46.,d));
- c*=.60+stone.r*.62+tread*.37+detail*.095;
- c+=vec3(.12,.13,.15)*rim*rim;
+ c*=.60+roadTex.a;
+  c+=vec3(.12,.13,.15)*rim*rim;
  }
- c*=texture2D(shade,roadCoord).rgb;
+ c*=roadTex.rgb;
  #endif
  #if LAND
  if(kind>6.5){
@@ -253,7 +263,7 @@ function shaderFor(flags) {
  }
  #endif
  if(kind>4.5&&kind<5.5)c=vColor;
- c=mix(c,vec3(.77,.9,.99),smoothstep(44.,540.,d)*.95);
+ c=mix(c,vec3(.77,.9,.99),haze);
 
  gl_FragColor=vec4(c,1.);
  }`,

@@ -29,11 +29,17 @@ Execute `node --test vertice/tests/*.mjs`. Os testes cobrem os nove pares carro/
 
 A distribuição local de Three.js mantém a licença MIT em vendor. Para gerar novamente o módulo a partir da pasta vertice, instale three@0.180.0 e esbuild@0.25.12 e execute `npx esbuild vendor/exports.js --bundle --format=esm --minify --outfile=vendor/three.mjs`.
 
-## GT Series III
+## Apex
 
-O [modo automático](https://maria621.github.io/pulse-drift/vertice/) solicita WebGL 2 com suavização de bordas e densidade de até 1,6 pixel por pixel CSS. Quando o navegador indica uma limitação grave de desempenho ou não fornece WebGL 2, o renderizador em JavaScript usa a mesma pista e as mesmas carrocerias, com até 360 mil pixels, reflexos por vértice e sombras simplificadas.
+As 31 barreiras dividem-se entre Costa Azul (8), Cânion Rubro (11) e Alpes de Cristal (12). As setas no painel orientam a passagem até 115 m antes do obstáculo. Uma barreira central permite escolher o lado. A passagem pela faixa verde rende 8, 10, 12 e depois 14 de nitro. Uma colisão reduz a velocidade em 21% e consome até 7 de nitro. Os cinco adversários avaliam tanto o tráfego quanto as barreiras. Os recordes Apex ficam separados dos tempos anteriores.
 
-O [modo WebGL completo](https://maria621.github.io/pulse-drift/vertice/?graphics=full) também aceita WebGL emulado, que pode ser lento. Se WebGL 2 não estiver disponível, permanece a opção por software. Ambos os modos compartilham os recordes locais.
+O contador sob a posição usa quadros concluídos por segundo, verificados por sincronização no WebGL. O [perfil adaptativo](https://maria621.github.io/pulse-drift/vertice/?graphics=auto&v=6) usa os mesmos modelos, texturas e iluminação, desliga MSAA e ajusta a resolução interna conforme o tempo de renderização. Em baixa resolução, antecipa a troca de malhas dos rivais e encurta a distância de desenho do cenário. O painel e os controles permanecem na resolução da tela.
+
+## Outros perfis
+
+O [modo padrão](https://maria621.github.io/pulse-drift/vertice/) solicita WebGL 2 com suavização de bordas e densidade de até 1,6 pixel por pixel CSS. Quando o navegador indica uma limitação grave de desempenho ou não fornece WebGL 2, o renderizador em JavaScript usa a mesma pista e as mesmas carrocerias, com até 360 mil pixels, reflexos por vértice e sombras simplificadas.
+
+O [modo WebGL completo](https://maria621.github.io/pulse-drift/vertice/?graphics=full&v=6) também aceita WebGL emulado, que pode ser lento. Se WebGL 2 não estiver disponível, permanece a opção por software. Ambos os modos compartilham os recordes locais.
 
 Os modelos usam malhas indexadas. Cada trecho da estrada, margem e encosta é testado contra o campo de visão. Detalhes pequenos da beira da pista ficam restritos aos trechos próximos. A simulação continua em passos de 1/120 s e recupera até um segundo entre quadros. Ao perder o foco, a corrida pausa.
 
@@ -44,3 +50,5 @@ Os faróis e as lanternas usam a textura original `fascia.webp` em superfícies 
 Na versão WebGL, uma cerca de sincronização evita enfileirar quadros enquanto a GPU está ocupada. A entrada e a física seguem independentes. A carroceria distante dos rivais entra acima de 27 metros e a detalhada volta abaixo de 23 metros. A troca mantém os faróis e lanternas. O carro do jogador permanece detalhado.
 
 Para avaliar o modo completo, use `?graphics=full` e confirme que o primeiro canvas tem `data-mode="webgl"`. Compare na mesma resolução, veículo e pista. WebGL emulado pode limitar a taxa de quadros mesmo com os gráficos completos ativos.
+
+Com Playwright para Python e Chromium instalados, execute `python vertice/tests/benchmark.py` na raiz do repositório. O teste percorre os primeiros 20 segundos do Cânion Rubro com o Solar em uma janela de 960 × 540 e faz um giro no salto. Conta envios de quadros WebGL, registra o intervalo mediano, o percentil 95 e a resolução interna final de cada perfil. O resultado depende do dispositivo e do driver.

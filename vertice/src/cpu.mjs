@@ -1,4 +1,4 @@
-import { atlas, uniforms } from "./geometry.mjs?v=5";
+import { atlas, uniforms } from "./geometry.mjs?v=6";
 import { Matrix4, Frustum } from "../vendor/three.mjs";
 // Reduced-resolution depth buffer for browsers without WebGL 2.
 export function software(canvas) {

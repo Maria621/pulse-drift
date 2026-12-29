@@ -1,4 +1,4 @@
-import { loadImage } from "./assets.mjs?v=5";
+import { loadImage } from "./assets.mjs?v=6";
 import * as T from "../vendor/three.mjs";
 
 // Clipped foliage and clear lenses have different depth and light responses.
