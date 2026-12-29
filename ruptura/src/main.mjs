@@ -100,7 +100,7 @@ function finish() {
       boss ? "A sentinela" : "Escolha uma melhoria",
       boss
         ? "Fique embaixo do drone e ative o turbo quando o alvo ficar azul. Acerte 4 vezes em 44 s. Saia da faixa vermelha antes do disparo."
-        : "No túnel há mais bloqueios. Passe nas rampas verdes ou use o turbo para atravessá-los.",
+        : "No cânion há mais bloqueios. Passe nas rampas verdes ou use o turbo para atravessá-los.",
       [
         ["+2 escudos", choose("repair")],
         ["+2 turbos", choose("cell")],
@@ -116,7 +116,7 @@ function finish() {
   } catch {}
   modal(
     win ? "MISSÃO CUMPRIDA" : "FUGA INTERROMPIDA",
-    win ? "Cidade livre!" : r.clock <= 0 ? "Tempo esgotado" : "Carro destruído",
+    win ? "Rota livre!" : r.clock <= 0 ? "Tempo esgotado" : "Carro destruído",
     r.score +
       " pontos · " +
       r.jumps +
@@ -218,7 +218,7 @@ function frame(now) {
           down("left", "KeyA", "ArrowLeft")
         : limit(
             ((drag - innerWidth / 2) /
-              Math.min(innerWidth * 0.295, innerHeight * 0.385) -
+              Math.min(innerWidth * 0.295, innerHeight * 0.445) -
               r.x) *
               4,
             -1,

@@ -24,7 +24,7 @@ export const vehicles = [
     trait: "Blindado · 6 escudos",
   },
 ];
-export const sectors = ["Distrito Solar", "Túnel de Íon", "Cerco orbital"];
+export const sectors = ["Costa Solar", "Cânion de Íon", "Serra Boreal"];
 export const step = 1 / 90;
 export const limit = (x, min, max) => Math.min(max, Math.max(min, x));
 export function race(car = 0) {
@@ -46,7 +46,10 @@ export function race(car = 0) {
     hurt: 0,
     speed: 0,
     zone: 0,
-    items: [],
+    items: [
+      { kind: "car", x: -1, z: 25, speed: 19 },
+      { kind: "car", x: 1, z: 34, speed: 18 },
+    ],
     next: 95,
     row: 0,
     finish: null,
@@ -140,6 +143,7 @@ export function tick(r, rng = Math.random) {
   r.d += r.speed * step;
   spawn(r, rng);
   for (const item of r.items) {
+    if (item.speed) item.z += item.speed * step;
     const gap = item.z - r.d,
       dx = Math.abs(item.x - r.x);
     const pickup = item.kind === "energy" || item.kind === "repair";

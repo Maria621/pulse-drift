@@ -339,3 +339,13 @@ h2 {
     min-height: 42px;
   }
 }
+#hud {
+  background: linear-gradient(#0611239c, transparent 24%);
+}
+#speed {
+  bottom: 1vh;
+}
+#points,
+#lives {
+  text-shadow: 1px 2px 3px #161930;
+}
