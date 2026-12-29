@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Pulse Drift • Ruptura</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="src/main.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <canvas aria-label="Pista de corrida"></canvas>
+      <section id="menu">
+        <small>◆ &nbsp; ARCADE &nbsp; / &nbsp; 02</small>
+        <h1>PULSE<br /><i>DRIFT</i></h1>
+        <div class="subtitle">R U P T U R A</div>
+        <p id="pitch">
+          Atravesse dois distritos e derrube a sentinela que tomou a cidade.
+        </p>
+        <div class="garage">
+          <button id="prev" aria-label="Carro anterior">‹</button>
+          <div><b id="car"></b><span id="trait"></span></div>
+          <button id="next" aria-label="Próximo carro">›</button>
+        </div>
+        <button class="primary" id="start">INICIAR FUGA　▶</button>
+        <button id="help">Como jogar</button><span id="record"></span>
+      </section>
+      <nav>
+        <button id="sound" aria-label="Som" aria-pressed="true">♫</button
+        ><button id="pause" aria-label="Pausa" hidden>Ⅱ</button>
+      </nav>
+      <section hidden id="hud">
+        <div id="points"></div>
+        <div id="lives"></div>
+        <div class="mission">
+          <span id="sector"></span><progress max="1"></progress>
+        </div>
+        <strong id="message"></strong><span id="speed"></span>
+      </section>
+      <div id="controls" hidden>
+        <button id="left" aria-label="Esquerda">◀</button
+        ><button id="right" aria-label="Direita">▶</button
+        ><button id="boost">TURBO</button>
+      </div>
+      <dialog>
+        <small id="tag"></small>
+        <h2></h2>
+        <p id="details"></p>
+        <div id="actions"></div>
+      </dialog>
+    </main>
+  </body>
+</html>
