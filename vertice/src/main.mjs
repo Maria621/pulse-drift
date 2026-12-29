@@ -8,9 +8,9 @@ import {
   models,
   dt,
   clamp,
-} from "./race.mjs?v=2";
-import { view } from "./view.mjs?v=2";
-import { activate, effect, motor } from "./audio.mjs";
+} from "./race.mjs?v=3";
+import { view } from "./view.mjs?v=3";
+import { activate, effect, motor } from "./audio.mjs?v=3";
 const $ = (id) => document.getElementById(id);
 const dlg = document.querySelector("dialog");
 const render = view(document.querySelector("canvas"));
@@ -111,6 +111,11 @@ function finish() {
       " saltos · " +
       r.p.points +
       " pontos aéreos\n" +
+      "Maior salto · " +
+      Math.round(r.p.longest) +
+      " m\nAltura máxima sobre a pista · " +
+      Math.round(r.p.highest) +
+      " m\n" +
       best(r.time),
     [
       [

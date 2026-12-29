@@ -1,3 +1,4 @@
+let wind;
 let audio,
   engine,
   volume,
@@ -8,6 +9,7 @@ export function activate(on) {
   if (!window.AudioContext) return;
   if (!audio) {
     audio = new AudioContext();
+    wind = airNoise(audio);
     engine = audio.createOscillator();
     engine.type = "sawtooth";
     filter = audio.createBiquadFilter();
@@ -23,6 +25,7 @@ export function activate(on) {
 export function motor(p) {
   if (!audio) return;
   const t = audio.currentTime;
+  wind(p, t);
   volume.gain.setTargetAtTime(
     !p ? 0 : p.air ? 0.014 : p.boost ? 0.065 : 0.035,
     t,
@@ -60,4 +63,28 @@ export function effect(type) {
   tone.connect(gain).connect(audio.destination);
   tone.start();
   tone.stop(t + 0.37);
+}
+function airNoise(ctx) {
+  const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const breeze = ctx.createBufferSource(),
+    low = ctx.createBiquadFilter(),
+    gain = ctx.createGain();
+  breeze.buffer = buf;
+  breeze.loop = true;
+  low.type = "lowpass";
+  low.Q.value = 0.35;
+  gain.gain.value = 0;
+  breeze.connect(low).connect(gain).connect(ctx.destination);
+  breeze.start();
+  return (p, t) => {
+    const speed = p ? p.v / 75 : 0;
+    gain.gain.setTargetAtTime(speed * speed * (p?.air ? 0.32 : 0.13), t, 0.14);
+    low.frequency.setTargetAtTime(
+      240 + speed * 760 + (p?.boost ? 410 : 0),
+      t,
+      0.12,
+    );
+  };
 }

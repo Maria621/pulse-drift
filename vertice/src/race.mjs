@@ -1,3 +1,4 @@
+export const gapLength = 108;
 export const tracks = [
   {
     name: "Costa Azul",
@@ -68,7 +69,7 @@ export function track(index) {
         y = spec.rise * k * k;
         slope = (2 * spec.rise * k) / 64;
       }
-      if (s > lip && s < lip + 78) gap = true;
+      if (s > lip && s < lip + gapLength) gap = true;
     }
     data.push({ x, y, z, angle, slope, gap });
     x += Math.sin(angle);
@@ -124,6 +125,8 @@ export function race(index, model = 0) {
     cool: 0,
     goal: i % 2 ? -3 : 3,
     flightCount: 0,
+    longest: 0,
+    highest: 0,
   }));
   for (const c of cars) {
     const at = road.at(c.s);
@@ -273,6 +276,7 @@ function advance(r, c, input) {
   } else {
     const a = c.air;
     a.t += dt;
+    c.highest = Math.max(c.highest, road.rise + a.vertical ** 2 / (2 * G));
     c.s = a.lip + a.horizontal * a.t;
     c.y = road.rise + a.vertical * a.t - (G * a.t * a.t) / 2;
     c.pitch = Math.atan2(a.vertical - G * a.t, a.horizontal) * 0.78;
@@ -286,6 +290,7 @@ function advance(r, c, input) {
       c.y = c.pitch = c.spin = c.roll = 0;
       c.air = null;
       c.flightCount++;
+      c.longest = Math.max(c.longest, a.range);
       c.fuel = Math.min(100, c.fuel + (a.move ? 32 : 10));
       c.points += Math.round(a.range) + (a.move ? 500 : 0);
       if (player)

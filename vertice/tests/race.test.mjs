@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  gapLength,
   track,
   tracks,
   models,
@@ -20,10 +21,10 @@ for (const [i, spec] of tracks.entries()) {
       const road = track(i);
       for (const lip of spec.lips) {
         assert.equal(road.at(lip).y, spec.rise);
-        assert.ok(road.at(lip + 50).gap);
+        assert.ok(road.at(lip + gapLength - 1).gap);
         for (let v = 43; v <= 63; v++) {
           const { range, vertical, duration } = flight(v, spec.rise);
-          assert.ok(range > 78 && range < 290);
+          assert.ok(range > gapLength && range < 290);
           const at = road.at(lip + range);
           assert.ok(!at.gap && !at.slope && !at.angle);
           assert.ok(
@@ -56,6 +57,7 @@ for (const [i, spec] of tracks.entries()) {
       }
       assert.ok(p.finished && swaps >= 3);
       assert.equal(p.flightCount, spec.lips.length);
+      assert.ok(p.longest > gapLength && p.highest > spec.rise);
       assert.ok(p.points > spec.lips.length * 590);
       assert.ok(r.cars.slice(1).every((c) => c.s > spec.length * 0.7));
       assert.ok(r.cars.some((c) => c.id && c.goal !== 3 && c.goal !== -3));

@@ -17,6 +17,8 @@ Corrida arcade com cinco pilotos controlados pelo jogo. Escolha um carro e um ci
 
 Uma unidade de cena corresponde a um metro. A simulação avança a 120 Hz. O percurso é parametrizado pela distância horizontal ao longo da linha central. A velocidade horizontal na subida leva em conta a inclinação. A saída da rampa define as componentes horizontal e vertical da velocidade. O arco usa gravidade de jogo de 16 m/s². A assistência na rampa limita a velocidade a 43–63 m/s para manter a aterrissagem no trecho reto. A altura é medida a partir do piso de destino. O indicador de distância informa quanto falta na horizontal até o pouso.
 
+Cada vão tem 108 m. O resultado mostra o alcance do salto mais longo e a maior altura sobre o piso de destino. A câmera abre o campo de visão com a velocidade e acompanha a descida. O cenário usa o atlas local de texturas terrain.webp para asfalto e rochas.
+
 Os rivais usam as mesmas regras de movimento, contato, nitro e voo. Avaliam espaço para ultrapassar, tráfego à frente e curvatura da pista. O ritmo varia com a distância até o jogador, sem mudar posições instantaneamente. O radar mostra a posição lateral e comprime distâncias maiores. O número indica a distância longitudinal até o rival mais próximo que ainda está na corrida. Não há multiplayer.
 
 ## Código e testes
