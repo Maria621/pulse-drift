@@ -1,3 +1,4 @@
+import { ready } from "./assets.mjs?v=5";
 import {
   paint,
   race,
@@ -8,14 +9,14 @@ import {
   models,
   dt,
   clamp,
-} from "./race.mjs?v=4";
-import { view } from "./view.mjs?v=4";
-import { activate, effect, motor } from "./audio.mjs?v=4";
+} from "./race.mjs?v=5";
+import { view } from "./view.mjs?v=5";
+import { activate, effect, motor } from "./audio.mjs?v=5";
 const $ = (id) => document.getElementById(id);
 const dlg = document.querySelector("dialog");
 const render = view(document.querySelector("canvas"));
-let stage = 0,
-  model = 0,
+let stage = 1,
+  model = 2,
   r,
   mode = "garage",
   last = 0,
@@ -310,8 +311,12 @@ function frame(now) {
   if (mode !== "modal")
     render(r, mode === "garage", now / 1000, Math.min(elapsed, 0.12), reset);
   reset = false;
-  if ($("start").disabled) $("start").disabled = false;
+  if ($("start").disabled) {
+    $("start").disabled = false;
+    $("start").textContent = "INICIAR CORRIDA　▶";
+  }
   requestAnimationFrame(frame);
 }
 garage();
+await ready();
 requestAnimationFrame(frame);

@@ -29,10 +29,18 @@ Execute `node --test vertice/tests/*.mjs`. Os testes cobrem os nove pares carro/
 
 A distribuição local de Three.js mantém a licença MIT em vendor. Para gerar novamente o módulo a partir da pasta vertice, instale three@0.180.0 e esbuild@0.25.12 e execute `npx esbuild vendor/exports.js --bundle --format=esm --minify --outfile=vendor/three.mjs`.
 
-## GT Series II
+## GT Series III
 
 O [modo automático](https://maria621.github.io/pulse-drift/vertice/) solicita WebGL 2 com suavização de bordas e densidade de até 1,6 pixel por pixel CSS. Quando o navegador indica uma limitação grave de desempenho ou não fornece WebGL 2, o renderizador em JavaScript usa a mesma pista e as mesmas carrocerias, com até 360 mil pixels, reflexos por vértice e sombras simplificadas.
 
 O [modo WebGL completo](https://maria621.github.io/pulse-drift/vertice/?graphics=full) também aceita WebGL emulado, que pode ser lento. Se WebGL 2 não estiver disponível, permanece a opção por software. Ambos os modos compartilham os recordes locais.
 
 Os modelos usam malhas indexadas. Cada trecho da estrada, margem e encosta é testado contra o campo de visão. Detalhes pequenos da beira da pista ficam restritos aos trechos próximos. A simulação continua em passos de 1/120 s e recupera até um segundo entre quadros. Ao perder o foco, a corrida pausa.
+
+### Renderização e testes
+
+Os faróis e as lanternas usam a textura original `fascia.webp` em superfícies curvas. A vegetação combina troncos e planos cruzados com recorte alfa em `grove.webp`. As duas texturas foram criadas com geração de imagem. As sombras das margens e as marcas de borracha são pré-calculadas em coordenadas da pista. O asfalto, os morros e os carros continuam sendo geometria 3D.
+
+Na versão WebGL, uma cerca de sincronização evita enfileirar quadros enquanto a GPU está ocupada. A entrada e a física seguem independentes. A carroceria distante dos rivais entra acima de 27 metros e a detalhada volta abaixo de 23 metros. A troca mantém os faróis e lanternas. O carro do jogador permanece detalhado.
+
+Para avaliar o modo completo, use `?graphics=full` e confirme que o primeiro canvas tem `data-mode="webgl"`. Compare na mesma resolução, veículo e pista. WebGL emulado pode limitar a taxa de quadros mesmo com os gráficos completos ativos.

@@ -51,3 +51,24 @@ for (const [index, track] of tracks.entries()) {
     assert.ok(samples > 100 * track.lips.length);
   });
 }
+
+for (const [type, model] of models.entries()) {
+  test(
+    model.name +
+      " · distant body preserves independent lights with fewer triangles",
+    () => {
+      const { distant, hull, lights, body } = car(
+        new Scene(),
+        type,
+        model.color,
+        false,
+      );
+      assert.ok(distant.geometry.index.count < hull.geometry.index.count / 2);
+      assert.equal(lights.parent, body);
+      assert.equal(lights.visible, true);
+      assert.ok(
+        lights.geometry.attributes.uv.array.every((x) => x >= 0 && x <= 1),
+      );
+    },
+  );
+}

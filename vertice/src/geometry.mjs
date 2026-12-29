@@ -1,3 +1,4 @@
+import { loadImage } from "./assets.mjs?v=5";
 import * as T from "../vendor/three.mjs";
 // Each batch shares one material. Surface IDs select paint, glass, lights and paving.
 export function batch(parent) {
@@ -108,7 +109,7 @@ function texture(path, save = false) {
   const map = new T.CanvasTexture(canvas);
   map.flipY = false;
   const pic = new Image();
-  pic.onload = () => {
+  loadImage(pic, path, () => {
     ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
     if (save) {
       atlas.pixels = ctx.getImageData(0, 0, 1024, 1024).data;
@@ -124,11 +125,11 @@ function texture(path, save = false) {
         }
     } else atlas.sky = ctx.getImageData(0, 0, 768, 768).data;
     map.needsUpdate = true;
-  };
-  pic.src = new URL(path, import.meta.url);
+  });
   return map;
 }
 export const uniforms = {
+  shade: { value: null },
   terrain: { value: texture("../terrain.webp", true) },
   envMapRoad: { value: texture("../../ruptura/assets/horizons.webp") },
   biome: { value: 0 },
@@ -146,17 +147,28 @@ function shaderFor(flags) {
     uniforms,
     side: T.DoubleSide,
     vertexShader: `
+ #if PAVEMENT
+ attribute vec2 lane;
+ varying vec2 roadCoord;
+ #endif
  attribute vec3 tint;
  attribute float surface;
  varying vec3 vColor,N,P;
  varying float kind;
  void main(){
+ #if PAVEMENT
+ roadCoord=lane;
+ #endif
  vColor=tint;kind=surface;
  N=normalize(mat3(modelMatrix)*normal);
  vec4 world=modelMatrix*vec4(position,1.0);
  P=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;
  }`,
     fragmentShader: `
+ #if PAVEMENT
+ uniform sampler2D shade;
+ varying vec2 roadCoord;
+ #endif
  uniform sampler2D terrain,envMapRoad;
  uniform float biome,seconds;
 
@@ -170,13 +182,13 @@ function shaderFor(flags) {
  void main(){
  vec3 n=normalize(N),eye=normalize(cameraPosition-P);
  if(dot(n,eye)<0.)n=-n;
- vec3 light=normalize(vec3(-.48,.86,.37));
+ vec3 light=normalize(vec3(-.69,.78,.22));
  #if COAT
  vec3 r=reflect(-eye,n);
  #endif
  float sun=max(0.,dot(n,light));
 
- float rim=pow(1.-max(0.,dot(n,eye)),3.);
+ float grazing=1.-clamp(dot(n,eye),0.,1.);float rim=grazing*grazing*grazing;
  vec3 c=vColor*(vec3(.59,.62,.69)+vec3(.52,.51,.45)*sun);
  float d=length(cameraPosition-P);
  #if COAT
@@ -189,13 +201,18 @@ function shaderFor(flags) {
  float horizon=1.-smoothstep(.012,.077,abs(r.y-.018+.055*sin(8.*r.x)));
  env*=1.-.57*horizon;
  env+=strip*.13;
- if(kind>1.5)c=vColor*.58+env*(.24+.53*rim+.20*max(0.,r.y));
+ if(kind>1.5)c=vColor*.48+env*(.21+.54*rim+.16*max(0.,r.y));
  else{
- c=c*(.68+.47*sun)+env*(.12+rim*.57)+.17*strip*max(0.,n.y);
- c+=vColor*(.26*smoothstep(.22,.98,n.y)+.15*smoothstep(.15,.62,r.y));
+ float skyBand=smoothstep(-.38,.07,r.y);
+ c=c*(.6+.5*sun)+env*(.15+rim*.59)+.13*strip*max(0.,n.y);
+ c+=vColor*(.19*skyBand+.23*smoothstep(-.03,.3,n.y));
+ float edge=1.-smoothstep(.012,.055,abs(r.y+.22));
+ c+=vec3(.18,.17,.16)*edge*max(0.,1.-abs(n.y));
+ c*=vec3(1.04,.98,.93);
+ c+=vColor*.14*smoothstep(.12,.66,r.y);
  c*=1.-.16*horizon;
  c+=vec3(1.,.91,.78)*pow(max(0.,dot(light,r)),360.)*.74;
- c*=.78+.27*smoothstep(-.5,.45,n.y);
+ c*=.68+.43*smoothstep(-.48,.4,n.y);
  }
  c+=glint*.94;
  }
@@ -208,8 +225,9 @@ function shaderFor(flags) {
  float tread=tile(p*.33,vec2(0.)).r;
  float detail=(noise(P.xz*vec2(25.,58.))-.5)*(1.-smoothstep(8.,46.,d));
  c*=.60+stone.r*.62+tread*.37+detail*.095;
- c+=vec3(.12,.13,.15)*pow(rim,2.);
+ c+=vec3(.12,.13,.15)*rim*rim;
  }
+ c*=texture2D(shade,roadCoord).rgb;
  #endif
  #if LAND
  if(kind>6.5){
@@ -260,7 +278,7 @@ export const contactMaterial = new T.ShaderMaterial({
   fragmentShader: `varying vec2 xy;
  void main(){
  float contact=length(max(abs(xy)-vec2(.86,1.93),0.));
- float penumbra=length(max(abs(xy-vec2(.34,.2))-vec2(.95,2.04),0.));
- gl_FragColor=vec4(.024,.022,.041,.61*(1.-smoothstep(.04,.53,contact))+.29*(1.-smoothstep(.07,.34,penumbra)));
+ float penumbra=length(max(abs(xy-vec2(.55,-.21))-vec2(.966,2.03),0.));
+ gl_FragColor=vec4(.024,.022,.041,.65*(1.-smoothstep(.04,.53,contact))+.34*(1.-smoothstep(.045,.22,penumbra)));
  }`,
 });

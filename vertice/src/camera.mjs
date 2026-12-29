@@ -1,5 +1,5 @@
-import { clamp } from "./race.mjs?v=4";
-import { point } from "./map.mjs?v=4";
+import { clamp } from "./race.mjs?v=5";
+import { point } from "./map.mjs?v=5";
 const ease = (t) => t * t * (3 - 2 * t);
 export function follow() {
   let pitch = 0,
@@ -17,21 +17,21 @@ export function follow() {
       ? ease(Math.min(1, flight.t * 0.93, (flight.duration - flight.t) * 0.93))
       : 0;
     if (menu) {
-      const angle = 0.41 + Math.sin(time * 0.37) * 0.21;
-      const distance = portrait ? 10.7 : Math.max(7.18, 11.9 / camera.aspect);
-      const offset = portrait ? 0 : 1.58;
+      const angle = 0.405 + Math.sin(time * 0.33) * 0.144;
+      const distance = portrait ? 10.7 : Math.max(7.68, 12.45 / camera.aspect);
+      const offset = portrait ? 0 : 1.42;
       const x = Math.sin(angle),
         z = -Math.cos(angle);
       camera.position.set(
         ...point(
           a,
           x * distance - z * offset,
-          portrait ? 2.43 : 1.83,
+          portrait ? 2.18 : 1.5,
           z * distance + x * offset,
         ),
       );
       camera.lookAt(
-        ...point(a, -z * offset, portrait ? 0.45 : 0.72, x * offset),
+        ...point(a, -z * offset, portrait ? 0.43 : 0.67, x * offset),
       );
       camera.fov = portrait ? 61 : 43;
       return { pitch: -0.11, yaw: angle };
@@ -60,8 +60,8 @@ export function follow() {
       zoom * 3;
     fov += (desired - fov) * (reset ? 1 : 1 - Math.exp(-elapsed * 5));
     camera.fov = fov;
-    const distance = (portrait ? 10.05 : 7.26) + zoom * (portrait ? 4.8 : 6.55);
-    const angle = pitch - (portrait ? 0.098 : 0.155);
+    const distance = (portrait ? 9.65 : 6.82) + zoom * (portrait ? 4.8 : 6.55);
+    const angle = pitch - (portrait ? 0.098 : 0.125);
     const offset = zoom * (portrait ? 1.6 : 3.5);
     const vibration =
       reduced || flight ? 0 : Math.sin(time * 53) * 0.013 * speed * speed;

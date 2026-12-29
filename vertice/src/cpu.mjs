@@ -1,4 +1,4 @@
-import { atlas, uniforms } from "./geometry.mjs?v=4";
+import { atlas, uniforms } from "./geometry.mjs?v=5";
 import { Matrix4, Frustum } from "../vendor/three.mjs";
 // Reduced-resolution depth buffer for browsers without WebGL 2.
 export function software(canvas) {
@@ -67,6 +67,8 @@ export function software(canvas) {
       (kind === 2 ? 0.66 : 0.26) *
       (environment ? environment[offset + 2] - environment[offset] : 70);
   }
+  let sheet;
+  const uv = new Float32Array(6);
   function triangle(r, g, b, kind) {
     const x = verts[0],
       y = verts[1],
@@ -110,6 +112,27 @@ export function software(canvas) {
         const dist = d + a * (e - d) + beta * (f - d),
           idx = i + j * w;
         if (dist <= zbuf[idx]) continue;
+        if (kind === 10) {
+          const first = (1 - a - beta) * d,
+            second = a * e,
+            third = beta * f;
+          const tx =
+            (((uv[0] * first + uv[2] * second + uv[4] * third) * 1023) / dist) |
+            0;
+          const ty =
+            (((uv[1] * first + uv[3] * second + uv[5] * third) * 1023) / dist) |
+            0;
+          const pixel = (ty * 1024 + tx) * 4;
+          if (sheet[pixel + 3] < 108) continue;
+          const k = idx * 4;
+          zbuf[idx] = dist;
+          surfaces[idx] = 0;
+          p[k] = sheet[pixel] * r + g * 196;
+          p[k + 1] = sheet[pixel + 1] * r + g * 218;
+          p[k + 2] = sheet[pixel + 2] * r + g * 244;
+          p[k + 3] = 255;
+          continue;
+        }
         zbuf[idx] = dist;
         surfaces[idx] = kind;
         const k = idx * 4;
@@ -166,10 +189,12 @@ export function software(canvas) {
     if (!mesh.isMesh || !frustum.intersectsObject(mesh)) return;
     const a = mesh.geometry.attributes,
       p = a.position.array,
-      t = a.tint.array,
+      t = a.tint?.array,
       n = a.normal.array,
-      s = a.surface.array,
+      s = a.surface?.array,
       indices = mesh.geometry.index.array;
+    sheet = mesh.material.userData.pixels?.value;
+    if (!s && !sheet) return;
     const mat = matrix.multiplyMatrices(vp, mesh.matrixWorld).elements,
       m = mesh.matrixWorld.elements;
     if (p.length > clipSpace.length) {
@@ -238,6 +263,18 @@ export function software(canvas) {
           continue;
       }
       const far = clipSpace[i + 2] + clipSpace[j + 2] + clipSpace[l + 2];
+      if (!s) {
+        if (behind) continue;
+        const tex = a.uv.array;
+        for (let c = 0; c < 2; c++) {
+          uv[c] = tex[(i / 3) * 2 + c];
+          uv[2 + c] = tex[(j / 3) * 2 + c];
+          uv[4 + c] = tex[(l / 3) * 2 + c];
+        }
+        const fog = Math.min(0.94, Math.max(0, (far - 180) / 1250));
+        triangle(a.brightness.array[i / 3] * (1 - fog), fog, 0, 10);
+        continue;
+      }
       const nx = n[i] * m[0] + n[i + 1] * m[4] + n[i + 2] * m[8],
         ny = n[i] * m[1] + n[i + 1] * m[5] + n[i + 2] * m[9],
         nz = n[i] * m[2] + n[i + 1] * m[6] + n[i + 2] * m[10];
