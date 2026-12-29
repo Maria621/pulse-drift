@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#09061c">
+  <title>Pulse Drift • Corrida arcade</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/main.mjs"></script>
+</head>
+<body>
+<main>
+  <canvas aria-label="Corrida em três faixas. Desvie dos carros e colete raios de energia."></canvas>
+  <div id="hud" hidden>
+    <div id="stats"><strong id="points"></strong><span id="lives"></span></div>
+    <div id="track"><span id="sector"></span><progress max="4500" aria-label="Distância percorrida"></progress></div>
+    <div id="speed"></div>
+    <span id="message" role="status"></span>
+  </div>
+  <nav aria-label="Opções">
+    <button id="sound" aria-label="Som" aria-pressed="true">♪</button>
+    <button id="pause" aria-label="Pausar" hidden>Ⅱ</button>
+  </nav>
+  <div id="menu">
+    <h1>PULSE<span>DRIFT</span></h1>
+    <div id="actions">
+      <div id="record"></div>
+      <button id="start" class="hot">▶ &nbsp; JOGAR</button>
+      <button id="help">Como jogar</button>
+    </div>
+  </div>
+  <div id="controls" hidden>
+    <button id="left" aria-label="Esquerda">◀</button>
+    <button id="right" aria-label="Direita">▶</button>
+    <button id="boost">⚡ TURBO</button>
+  </div>
+  <dialog aria-labelledby="title">
+    <h2 id="title"></h2>
+    <div id="details"></div>
+    <button id="resume" class="hot"></button>
+    <button id="home">Menu inicial</button>
+  </dialog>
+</main>
+</body>
+</html>
