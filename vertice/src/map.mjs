@@ -1,7 +1,7 @@
-import { point, cone, palm, pine, desert, span } from "./details.mjs?v=3";
+import { point, cone, palm, pine, desert, span } from "./details.mjs?v=4";
 import * as T from "../vendor/three.mjs";
-import { batch, group } from "./geometry.mjs?v=3";
-export { point } from "./details.mjs?v=3";
+import { batch, group } from "./geometry.mjs?v=4";
+export { point } from "./details.mjs?v=4";
 export function world(scene, road) {
   const zone = road.index;
   let seed = 317 + zone;
@@ -12,7 +12,8 @@ export function world(scene, road) {
     white = 0xfff6e2,
     accent = [0xe94414, 0xffb220, 0x00d4ef][zone];
   for (let start = -60; start < road.length + 100; start += 60) {
-    const g = batch(scene);
+    let g = batch(scene);
+    const fine = batch(scene);
     for (let s = start; s < start + 60; s += 2) {
       const a = road.at(s),
         b = road.at(s + 2);
@@ -44,7 +45,7 @@ export function world(scene, road) {
         const f = side;
         span(g, road, s, a, b, side);
         if ((s % 36 === 0 || (slope && s % 8 === 0)) && s !== 0)
-          cone(g, a, side);
+          cone(fine, a, side);
         if (!slope && Math.cos(s * 0.051) > 0.07) {
           for (const lane of [-4.85, 0, 4.85]) {
             const path = lane + side * 0.81 + Math.sin(s * 0.025) * 0.15;
@@ -94,7 +95,7 @@ export function world(scene, road) {
           height + 0.84,
         );
         if (s % 6 === 0)
-          g.box(
+          fine.box(
             white,
             ...point(a, f * (7.8 + height), height + 0.39),
             0.128,
@@ -102,7 +103,7 @@ export function world(scene, road) {
             0.14,
           );
         if (s % 12 === 0 && s % 36 !== 0)
-          g.box(
+          fine.box(
             slope ? 0x37ffcb : accent,
             ...point(a, side * 7.69, 0.24),
             0.15,
@@ -147,7 +148,11 @@ export function world(scene, road) {
           );
       }
     }
+    // Separate pavement from cliffs: looking down a valley shouldn't require
+    // drawing every road marking behind the driver.
+    if (g.populated()) meshes.push({ mesh: g.finish(), start, pavement: true });
     for (let i = 0; i < 2; i++) {
+      g = batch(scene);
       const side = i * 2 - 1;
       // Uneven rock shelves leave a long open sightline from every launch.
       for (let j = 0; j < 5; j++) {
@@ -172,11 +177,13 @@ export function world(scene, road) {
             : zone === 1
               ? [0x923d22, 0xb24b2c, 0xd47144, 0xb35836, 0xf4995d]
               : [0x41536a, 0x596883, 0x728aa5, 0xc5dfef, 0xf9fcff];
-        const shape = Array.from({ length: 10 }, () => 0.76 + rand() * 0.33);
+        const shape = Array.from({ length: 20 }, () => 0.79 + rand() * 0.29);
+        const count = 20;
         const rim = (layer, k) => {
-          const t = (k * Math.PI) / 5,
+          const t = (k * Math.PI * 2) / count,
             radius =
-              shape[k % 10] *
+              shape[k % count] *
+              (1 + 0.055 * Math.cos(layer * 3 + 7 * t)) *
               size *
               (zone === 1
                 ? [1.18, 1.12, 0.97, 0.94, 0.83, 0.73][layer]
@@ -190,7 +197,7 @@ export function world(scene, road) {
           ];
         };
         for (let l = 0; l < 5; l++)
-          for (let k = 0; k < 10; k++)
+          for (let k = 0; k < count; k++)
             g.quad(
               tiers[l],
               rim(l, k),
@@ -199,20 +206,63 @@ export function world(scene, road) {
               rim(l + 1, k),
               zone === 1 ? 7 : 8,
             );
+        for (let k = 0; k < count; k += 2)
+          g.quad(
+            tiers[4],
+            rim(5, k),
+            rim(5, k + 1),
+            rim(5, k + 2),
+            [x + 2.75, y + 1, z],
+            zone === 1 ? 7 : 8,
+          );
+        if (zone === 0 && overSea) {
+          // Rock shelves meet the sea in a fringe of pale surf.
+          const shore = (k, delta) => {
+            const a = (k * 2 * Math.PI) / count;
+            const radius = (1.16 + delta) * shape[k % count] * size;
+            return [x + radius * Math.cos(a), -33.86, z + radius * Math.sin(a)];
+          };
+          for (let k = 0; k < count; k++)
+            g.quad(
+              0x9ee9ed,
+              shore(k, -0.16),
+              shore(k + 1, -0.16),
+              shore(k + 1, 0.012 + 0.05 * Math.sin(8 * (k + 1))),
+              shore(k, 0.012 + 0.05 * Math.sin(k * 8)),
+              6,
+            );
+        }
       }
       for (let j = 0; j < 4; j++) {
         const a = road.at(start + j * 15);
         if (
           a.gap ||
           road.lips.some(
-            (l) => start + j * 15 > l - 68 && start + j * 15 < l + 250,
+            (l) => start + j * 15 > l - 105 && start + j * 15 < l + 296,
           )
         )
           continue;
-        const [x, y, z] = point(a, side * (15 + rand() * 3), -2);
+        const [x, y, z] = point(a, side * (14 + rand() * 2), -1.8);
         if (zone === 0) palm(g, x, y, z, rand);
         else if (zone === 2) pine(g, x, y, z, rand);
         else desert(g, x, y, z, rand);
+      }
+      // Install reflective chevrons on the outside of fast bends.
+      for (let u = start; u < start + 60; u += 12) {
+        const a = road.at(u);
+        if (a.gap || a.curve * side > -0.003) continue;
+        const base = zone === 0 ? 2.38 : 1.63;
+        const post = (x, h, z = 0) => point(a, side * 10 + x, base + h, z);
+        g.box(0x3c4144, ...post(0, -1.45), 0.096, 3, 0.11);
+        g.box(0xffb318, ...post(0, 0), 1.18, 1.39, 0.08, 0, 0, -a.angle);
+        for (const sign of [-1, 1])
+          g.quad(
+            0x111922,
+            post(-side * 0.43, 0, 0.05),
+            post(side * 0.085, sign * 0.61, 0.05),
+            post(side * 0.46, sign * 0.61, 0.05),
+            post(-side * 0.046, 0, 0.05),
+          );
       }
       // Extend terrain down to the valley floor, opening the view by the bridges.
       const verge = (s, k) => {
@@ -234,7 +284,41 @@ export function world(scene, road) {
       };
       for (let s = start; s < start + 60; s += 4)
         for (let k = 0; k < 5; k++) {
-          const col = [0x587742, 0xc59b63, 0xe3e6ed][zone];
+          const col = [0x6e8838, 0xda9a57, 0xf5f8ff][zone];
+          if (
+            k === 1 &&
+            s % 8 === 0 &&
+            !road.lips.some((l) => s > l - 105 && s < l + 295)
+          ) {
+            const [x, y, z] = verge(s, 2);
+            const boulder = [0x676554, 0xbc7145, 0x646978][zone];
+            for (let q = 0; q < 3; q++) {
+              const size = 0.53 + 1.12 * Math.abs(Math.sin(s + q * 19));
+              fine.add(
+                new T.IcosahedronGeometry(size, 0).scale(1.33, 0.85, 1.4),
+                boulder,
+                zone === 1 ? 7 : 8,
+                x + side * (q - 1),
+                y - 0.55,
+                z + q * 1.4,
+                0,
+                s + q,
+              );
+            }
+            if (zone === 1)
+              for (let k = 0; k < 19; k++) {
+                const dx = Math.sin(k * 2.4),
+                  dz = Math.cos(k * 2.4),
+                  width = 0.04 + 0.07 * Math.abs(dx);
+                fine.quad(
+                  k % 2 ? 0x939041 : 0x515d33,
+                  [x - 3 * side, y - 1.2, z],
+                  [x - 3 * side + dx * 0.49 - width, y + 0.25, z + dz * 0.52],
+                  [x - 3 * side + dx, y + 0.77 + 0.52 * dz, z + dz],
+                  [x - 3 * side + dx * 0.49 + width, y + 0.27, z + dz * 0.52],
+                );
+              }
+          }
           g.quad(
             col,
             verge(s, k),
@@ -244,11 +328,16 @@ export function world(scene, road) {
             zone === 1 && k > 2 ? 7 : zone === 2 ? 8 : 9,
           );
         }
+      meshes.push({ mesh: g.finish(), start });
     }
+    if (fine.populated())
+      meshes.push({ mesh: fine.finish(), start, fine: true });
     if (start % 180 === 0) {
+      g = batch(scene);
       const a = road.at(start + 20),
         [x, , z] = point(a, start % 360 ? -43 : 43);
       g.cylinder(white, x, -7, z, 0.63, 1.6, 90, 10);
+      meshes.push({ mesh: g.finish(), start });
       const rotor = group(scene);
       rotor.position.set(x, 38, z);
       const blades = batch(rotor);
@@ -285,12 +374,11 @@ export function world(scene, road) {
       blades.finish();
       rotors.push({ rotor, start });
     }
-    meshes.push({ mesh: g.finish(), start });
   }
   const floor = batch(scene);
   floor.add(
     new T.PlaneGeometry(1160, 1160, 12, 12),
-    [0x10abd0, 0xe29355, 0xd5ecff][zone],
+    [0x0088ab, 0xc47b48, 0xa9cadb][zone],
     zone === 0 ? 6 : zone === 1 ? 9 : 8,
     0,
     -34,
@@ -298,12 +386,15 @@ export function world(scene, road) {
     -Math.PI / 2,
   );
   const water = floor.finish();
+  water.renderOrder = 3;
   return (s, time) => {
     const center = road.at(s);
     water.position.set(center.x, 0, center.z);
 
     for (const o of meshes)
-      o.mesh.visible = o.start > s - 180 && o.start < s + 540;
+      o.mesh.visible =
+        o.start > s - (o.pavement ? 88 : 180) &&
+        o.start < s + (o.fine ? 172 : 540);
     for (const o of rotors) {
       o.rotor.visible = o.start > s - 75 && o.start < s + 490;
       o.rotor.rotation.z = time * 0.53 + o.start;

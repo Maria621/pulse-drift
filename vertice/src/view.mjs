@@ -1,13 +1,19 @@
-import { airflow } from "./flow.mjs?v=3";
-import { follow } from "./camera.mjs?v=3";
+import { airflow } from "./flow.mjs?v=4";
+import { follow } from "./camera.mjs?v=4";
 import * as T from "../vendor/three.mjs";
-import { batch, group, uniforms } from "./geometry.mjs?v=3";
-import { world, point } from "./map.mjs?v=3";
-import { car } from "./car.mjs?v=3";
-import { software } from "./cpu.mjs?v=3";
-import { paint, clamp, displayDistance } from "./race.mjs?v=3";
+import { batch, group, uniforms, contactMaterial } from "./geometry.mjs?v=4";
+import { world, point } from "./map.mjs?v=4";
+import { car } from "./car.mjs?v=4";
+import { software } from "./cpu.mjs?v=4";
+import { paint, clamp, displayDistance } from "./race.mjs?v=4";
 export function view(canvas) {
-  const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
+  const context = canvas.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    powerPreference: "high-performance",
+    failIfMajorPerformanceCaveat:
+      new URLSearchParams(location.search).get("graphics") !== "full",
+  });
   const gpu = context
     ? new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
     : null;
@@ -26,6 +32,8 @@ export function view(canvas) {
   window.addEventListener("resize", resize);
   const scene = new T.Scene(),
     scenery = group(scene);
+  // Near opaque cars first so early depth testing can reject the pavement below.
+  scenery.renderOrder = 1;
   const updateCamera = follow(),
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let stage,
@@ -54,15 +62,19 @@ export function view(canvas) {
         const model = car(scene, c.model, paint(c), !c.id);
         const g = batch(scene);
         g.add(
-          new T.CircleGeometry(1, 24).scale(1.26, 2.56, 1),
+          cpu
+            ? new T.CircleGeometry(1, 24).scale(1.34, 2.61, 1)
+            : new T.PlaneGeometry(3.4, 5.6),
           0x242329,
           5,
           0,
-          0.038,
           0,
-          -Math.PI / 2,
+          0,
+          0,
         );
-        return { ...model, shadow: g.finish() };
+        const shadow = g.finish();
+        if (gpu) shadow.material = contactMaterial;
+        return { ...model, shadow };
       });
     }
   }
@@ -89,11 +101,21 @@ export function view(canvas) {
       body.visible = distance > p.s - 24 && distance < p.s + 560;
       if (!c.id) body.visible = true;
       else if (menu) body.visible = false;
-      for (const { pivot, rim } of wheels) {
+      // A wheel's outer face is hidden behind the tire from the opposite side.
+      const sideView =
+        (p.x - c.x) * Math.cos(c.yaw) + (distance - p.s + 7) * Math.sin(c.yaw);
+      for (const { pivot, rim, side } of wheels) {
+        rim.visible =
+          menu ||
+          !!p.air ||
+          !!c.air ||
+          Math.abs(at.angle - a.angle) > 0.04 ||
+          Math.abs(c.yaw) > 0.04 ||
+          side * sideView > 0.15;
         if (pivot.position.z < 0) pivot.rotation.y = -c.yaw * 0.96;
         rim.rotation.x = -distance / 0.36;
       }
-      shadow.visible = !!cpu && body.visible && !at.gap;
+      shadow.visible = body.visible && !at.gap && !c.air;
       jets.visible = c.boost;
       body.position.set(
         ...point(at, c.x, (c.finished ? 0 : c.y - at.y) + 0.046),
@@ -104,17 +126,13 @@ export function view(canvas) {
         c.roll + c.vx * 0.003,
         "YXZ",
       );
-      uniforms.centers.value.set(
-        [
-          body.position.x,
-          body.visible ? body.position.y : 0,
-          body.visible ? body.position.z : 10000,
-          at.angle + c.yaw,
-        ],
-        4 * c.id,
+      shadow.position.set(...point(at, c.x, 0.065));
+      shadow.rotation.set(
+        Math.atan(at.slope) - Math.PI / 2,
+        -at.angle - c.yaw,
+        0,
+        "YXZ",
       );
-      shadow.position.set(...point(at, c.x));
-      shadow.rotation.set(Math.atan(at.slope), -at.angle - c.yaw, 0, "YXZ");
     }
     ring.visible = !!p.air;
     if (p.air)

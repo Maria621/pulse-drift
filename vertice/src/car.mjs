@@ -1,6 +1,6 @@
 import * as T from "../vendor/three.mjs";
-import { batch, group } from "./geometry.mjs?v=3";
-const alloy = 0xc1c8cf,
+import { batch, group } from "./geometry.mjs?v=4";
+const alloy = 0xe4e8eb,
   dark = 0x0d1119,
   trim = 0x232731,
   glass = 0x08152b,
@@ -62,7 +62,9 @@ function wheel(body, x, z, type, detail) {
     n = detail ? 32 : 14;
   const disk = (color, r, w, offset, s = 0) =>
     g.cylinder(color, side * offset, 0, 0, r, r, w, n, s, 0, pi / 2);
-  disk(0x111217, 0.358, 0.254, 0);
+  const tire = batch(pivot);
+  tire.cylinder(0x111217, 0, 0, 0, 0.358, 0.358, 0.254, n, 0, 0, pi / 2);
+  tire.finish();
   g.add(
     new T.TorusGeometry(0.312, 0.054, 6, n),
     0x18191c,
@@ -85,13 +87,60 @@ function wheel(body, x, z, type, detail) {
     0,
     pi / 2,
   );
+  if (detail) {
+    // Machined lip, sidewall beads and vented rotors.
+    for (const [radius, width, col] of [
+      [0.342, 0.004, 0x37383d],
+      [0.309, 0.006, 0x303239],
+      [0.24, 0.005, 0x80848a],
+    ])
+      g.add(
+        new T.TorusGeometry(radius, width, 4, n),
+        col,
+        0,
+        side * 0.143,
+        0,
+        0,
+        0,
+        pi / 2,
+      );
+    for (let k = 0; k < 14; k++) {
+      const t = (pi * k) / 7;
+      g.cylinder(
+        dark,
+        side * 0.152,
+        0.18 * Math.cos(t),
+        0.18 * Math.sin(t),
+        0.011,
+        0.011,
+        0.005,
+        5,
+        0,
+        0,
+        pi / 2,
+      );
+    }
+    const brake = batch(pivot);
+    brake.box(
+      0xf63510,
+      side * 0.144,
+      0.004,
+      z > 0 ? 0.176 : -0.176,
+      0.024,
+      0.195,
+      0.077,
+      1,
+      0.17,
+    );
+    brake.finish();
+  }
   const count = [5, 8, 5][type];
   for (let j = 0; j < count; j++) {
     const a = (j * 2 * pi) / count;
     for (const shift of detail ? [-1, 1] : [1]) {
       const t = a + shift * 0.085;
       g.box(
-        type === 2 ? 0xacaeb2 : 0x808994,
+        type === 2 ? 0xd0cfd0 : 0xc4cbd6,
         side * 0.155,
         0.145 * Math.cos(t),
         0.145 * Math.sin(t),
@@ -120,7 +169,7 @@ function wheel(body, x, z, type, detail) {
   disk(dark, 0.072, 0.03, 0.161, 1);
   disk(0xffb01e, 0.031, 0.021, 0.18, 1);
   g.finish();
-  return { pivot, rim };
+  return { pivot, rim, side };
 }
 export function car(parent, type, paint, detail = true) {
   const body = group(parent),
@@ -196,6 +245,59 @@ export function car(parent, type, paint, detail = true) {
       return curve(points, detail ? 3 : 1);
     });
     skin(g, outer, paint);
+    // Sculpt the hood along the body sections. A fine panel seam follows the ridge.
+    const bonnet = frames.filter(([z]) => z <= (muscle ? -0.89 : -1.04));
+    const line = bonnet.map(([z, w, h, y], i) => {
+      const u = i / (bonnet.length - 1),
+        lift = Math.sin(pi * u);
+      const x = w * side * ((gt ? 0.24 : 0.33) + u * 0.205);
+      return [
+        [x - side * 0.095, y + 0.009, z],
+        [x, y + 0.012 + lift * (muscle ? 0.044 : 0.025), z],
+        [x + side * 0.051, y + 0.006, z],
+      ];
+    });
+    skin(g, line, paint);
+    if (detail) {
+      skin(
+        g,
+        line.map((r) => [
+          r[2],
+          [r[2][0] + side * 0.009, r[2][1] - 0.001, r[2][2]],
+        ]),
+        0x341e1b,
+        0,
+      );
+      const panel = frames.filter(([z]) => z >= -0.72 && z <= 0.7);
+      skin(
+        g,
+        panel.map(([z, w, h]) => [
+          [side * w * 1.004, h - 0.064, z],
+          [side * w * 1.009, h - 0.113, z],
+          [side * w * 0.998, h - 0.138, z],
+        ]),
+        paint,
+      );
+      skin(
+        g,
+        panel.map(([z, w, h]) => [
+          [side * w * 1.01, h - 0.113, z],
+          [side * w * 1.01, h - 0.12, z],
+        ]),
+        0x301f23,
+        0,
+      );
+      const fin = frames.filter(([z]) => z >= 1.6 && z <= 2.1);
+      skin(
+        g,
+        fin.map(([z, w, h]) => [
+          [side * w * 0.78, h + 0.012, z],
+          [side * w * 0.84, h + 0.041, z],
+          [side * w * 0.92, h + 0.015, z],
+        ]),
+        paint,
+      );
+    }
     skin(
       g,
       cabin.map(([z, w, h]) =>
@@ -318,6 +420,39 @@ export function car(parent, type, paint, detail = true) {
         [side * 1.026, 0.247, 0.311],
         2,
       );
+    if (detail) {
+      const belt = cabin.filter(([z]) => z > -0.85 && z < 0.98);
+      skin(
+        g,
+        belt.map(([z, w, h]) => [
+          [side * 0.863, sill + 0.026, z],
+          [side * 0.883, sill + 0.014, z],
+        ]),
+        trim,
+      );
+      skin(
+        g,
+        belt.map(([z, w, h]) => [
+          [side * 0.883, sill + 0.014, z],
+          [side * 0.895, sill + 0.009, z],
+        ]),
+        alloy,
+      );
+      if (!muscle)
+        for (let k = 0; k < 3; k++)
+          box(
+            0x4c5259,
+            side * (1.028 + 0.013 * k),
+            0.35 + 0.038 * k,
+            0.516 + 0.1 * k,
+            0.017,
+            0.021,
+            0.46,
+            1,
+            -0.23,
+            side * 0.096,
+          );
+    }
     for (const z of [-1.39, 1.39]) {
       wheels.push(wheel(body, side * 0.944, z, type, detail));
       const arch = [];
@@ -336,7 +471,7 @@ export function car(parent, type, paint, detail = true) {
     const mask = Array.from({ length: 16 }, (_, j) => {
       const q = j / 15,
         w = side * q * nose;
-      const front = -2.391 + 0.252 * q ** 5;
+      const front = -2.391 + (muscle ? 0.155 : 0.258) * q ** 4;
       return [
         [w, H - 0.038 + 0.08 * q ** 3, front + 0.107],
         [w * 1.025, H - 0.088 + 0.074 * q ** 3, front],
@@ -346,6 +481,87 @@ export function car(parent, type, paint, detail = true) {
       ];
     });
     skin(g, mask, paint);
+    if (gt) {
+      const scoop = frames.filter(([z]) => z < -1.33 && z > -1.98);
+      skin(
+        g,
+        scoop.map(([z, w, h, y], i) => [
+          [side * 0.118, y + 0.012, z],
+          [side * 0.28, y + 0.012, z],
+          [side * 0.32, y + 0.013, z],
+        ]),
+        dark,
+      );
+      for (let j = 0; j < 4; j++)
+        box(
+          0x34414e,
+          side * 0.217,
+          H + 0.096 + j * 0.007,
+          -1.765 + j * 0.06,
+          0.185,
+          0.024,
+          0.03,
+          1,
+          -0.19,
+        );
+    }
+    const flank = frames.filter(([z]) => z <= -1.86);
+    skin(
+      g,
+      flank.map(([z, w, h]) => {
+        return [
+          [side * w, h - 0.059, z],
+          [side * (w + 0.011), h - 0.127, z],
+          [side * w, 0.219, z],
+          [side * (w - 0.015), 0.164, z],
+        ];
+      }),
+      paint,
+    );
+    const flankEdge = mask.at(-1);
+    skin(
+      g,
+      [
+        flankEdge,
+        [
+          [side * nose, H - 0.008, -2.235],
+          [side * (nose + 0.01), H - 0.036, -2.234],
+          [side * (nose + 0.02), H - 0.172, -2.24],
+          [side * (nose + 0.03), 0.275, -2.23],
+          [side * (nose + 0.025), 0.157, -2.234],
+        ],
+      ],
+      paint,
+    );
+    // Deep side air ducts follow the contour of the bumper.
+    const duct = mask.slice(9, 15);
+    skin(
+      g,
+      duct.map((r, i) => [
+        [r[2][0], 0.355 - 0.004 * i, r[2][2] - 0.048],
+        [r[3][0], 0.264, r[3][2] - 0.037],
+        [r[4][0], 0.188 + 0.004 * i, r[4][2] - 0.062],
+      ]),
+      dark,
+      0,
+    );
+    for (let k = 0; k < 3; k++)
+      skin(
+        g,
+        duct.map((r, i) => [
+          [r[3][0], 0.225 + k * 0.04, r[3][2] - 0.047],
+          [r[3][0], 0.234 + k * 0.04, r[3][2] - 0.048],
+        ]),
+        0x465260,
+      );
+    skin(
+      g,
+      mask.slice(7).map((r, i) => [
+        [r[4][0], 0.123, r[4][2] - 0.082],
+        [r[4][0], 0.14 + 0.003 * i, r[4][2] - 0.073],
+      ]),
+      paint,
+    );
     skin(
       g,
       mask.slice(0, 15).map((r, i) => [
@@ -392,9 +608,20 @@ export function car(parent, type, paint, detail = true) {
         );
         ball(0x3c6388, x, H - 0.144, -2.435, 0.044, 0.045, 0.009, 2);
       }
-    box(0xffe4ad, side * 0.725, 0.228, -2.393, 0.135, 0.029, 0.035, 3);
+
     if (!muscle) {
       const lamps = mask.slice(8);
+      if (gt) {
+        skin(
+          g,
+          mask.slice(6, 15).map((r, i) => [
+            [r[1][0], H - 0.197 + i * 0.014, r[1][2] - 0.071],
+            [r[1][0], H - 0.212 + i * 0.014, r[1][2] - 0.071],
+          ]),
+          0xdffaff,
+          3,
+        );
+      }
       skin(
         g,
         lamps.map((r, i) => [
@@ -414,7 +641,13 @@ export function car(parent, type, paint, detail = true) {
         3,
       );
     }
-    box(dark, side * 0.663, 0.265, -2.373, 0.34, 0.141, 0.059, 0);
+    if (!muscle) {
+      for (const j of [9, 11, 13]) {
+        const [x, , z] = mask[j][1];
+        const y = H - 0.076 + (j - 8) * 0.012;
+        ball(0xa7dfff, x, y, z - 0.074, 0.027, 0.024, 0.014, 3, 7);
+      }
+    }
     // Curved rear valance inset between flared fenders.
     const tail = Array.from({ length: 15 }, (_, i) => {
       const x = i / 14,
@@ -527,7 +760,7 @@ export function car(parent, type, paint, detail = true) {
     }
   }
   box(dark, 0, 0.194, 0, 1.714, 0.188, 4.38);
-  box(paint, 0, H * 0.55, -2.22, nose * 1.93, H * 0.71, 0.211, 1);
+
   box(0x0c0d13, 0, H - 0.141, -2.327, nose * 1.94, 0.189, 0.045, 1);
   box(
     dark,
@@ -554,7 +787,25 @@ export function car(parent, type, paint, detail = true) {
     box(dark, 0, 0.977, -1.532, 0.491, 0.054, 0.054);
     box(alloy, 0, 0.443, -2.442, 0.625, 0.009, 0.015, 1);
   }
-  box(trim, 0, 0.132, -2.266, 1.877, 0.052, 0.25, 1);
+  box(trim, 0, 0.132, -2.266, 1.52, 0.052, 0.25, 1);
+  box(alloy, 0, H - 0.14, -2.454, 0.082, 0.082, 0.016, 1, 0, 0, pi / 4);
+  box(dark, 0, H - 0.14, -2.466, 0.052, 0.052, 0.015, 0, 0, 0, pi / 4);
+  if (detail)
+    for (let i = -9; i <= 9; i++)
+      box(
+        0x181b21,
+        i * 0.05,
+        H - 0.138,
+        -2.428,
+        0.009,
+        0.146,
+        0.009,
+        0,
+        0,
+        0,
+        0.18,
+      );
+
   for (let j = 0; j < 5; j++)
     box(0x24272b, 0, H - 0.209 + j * 0.034, -2.437, 0.96, 0.009, 0.017, 1);
   box(trim, 0, 0.212, 2.24, 1.797, 0.191, 0.139, 1);
@@ -563,8 +814,45 @@ export function car(parent, type, paint, detail = true) {
     box(trim, j * 0.145, 0.173, 2.309, 0.026, 0.163, 0.21, 1, -0.23);
   box(alloy, 0, 0.427, 2.317, 0.43, 0.123, 0.018, 1);
   box(0x121729, 0, 0.427, 2.331, 0.398, 0.099, 0.017);
-  for (let j = -3; j <= 3; j++)
-    box(0xe6f0ff, j * 0.041, 0.427, 2.344, 0.02, 0.052, 0.008, 3, 0, 0, -0.24);
+  if (detail) {
+    // Raised PULSE plate, legible close to the chase camera.
+    const glyphs = [
+      "111101111100100",
+      "101101101101111",
+      "100100100100111",
+      "111100111001111",
+      "111100110100111",
+    ];
+    glyphs.forEach((bits, c) =>
+      [...bits].forEach((on, i) => {
+        if (on === "1")
+          box(
+            0xf1f6ff,
+            (c - 2) * 0.073 + ((i % 3) - 1) * 0.015,
+            0.453 - Math.floor(i / 3) * 0.013,
+            2.345,
+            0.016,
+            0.014,
+            0.005,
+            3,
+          );
+      }),
+    );
+    for (const side of [-1, 1]) {
+      box(0xd32527, side * 0.316, 0.321, 2.327, 0.139, 0.021, 0.022, 3);
+      for (let k = 0; k < 3; k++)
+        box(
+          trim,
+          side * (0.547 + k * 0.117),
+          deck - 0.287,
+          2.314,
+          0.081,
+          0.021,
+          0.025,
+          1,
+        );
+    }
+  } else box(0xb0bdc8, 0, 0.427, 2.344, 0.312, 0.027, 0.008);
   for (let j = 0; j < 4; j++)
     box(trim, 0, deck - 0.219 + j * 0.041, 2.306, 0.745, 0.012, 0.015, 1);
   box(alloy, 0, deck - 0.152, 2.323, 0.087, 0.087, 0.021, 1, 0, 0, 0.785);

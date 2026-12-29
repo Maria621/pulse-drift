@@ -8,9 +8,9 @@ import {
   models,
   dt,
   clamp,
-} from "./race.mjs?v=3";
-import { view } from "./view.mjs?v=3";
-import { activate, effect, motor } from "./audio.mjs?v=3";
+} from "./race.mjs?v=4";
+import { view } from "./view.mjs?v=4";
+import { activate, effect, motor } from "./audio.mjs?v=4";
 const $ = (id) => document.getElementById(id);
 const dlg = document.querySelector("dialog");
 const render = view(document.querySelector("canvas"));
@@ -29,6 +29,7 @@ const clock = (t) =>
 function change(next) {
   motor(null);
   mode = next;
+  last = performance.now();
   held.clear();
   debt = 0;
   $("garage").hidden = mode !== "garage";
@@ -237,20 +238,28 @@ function radar() {
       ? "Ao lado"
       : (closest > 0 ? "▲ " : "▼ ") + Math.round(Math.abs(closest)) + " m";
 }
+function label(id, value) {
+  const el = $(id);
+  if (el.textContent !== String(value)) el.textContent = value;
+}
 function hud() {
   radar();
   const p = r.p,
     a = p.air,
     lip = r.road.lips.find((s) => s > p.s);
-  $("pos").textContent = rank(r) + "º / 6";
+  label("pos", rank(r) + "º / 6");
   $("sector").textContent = r.road.name + "  ·  " + clock(r.time);
   $("bar").value = p.s / r.road.length;
   $("fuel").value = p.fuel;
-  $("nitro").textContent = "Nitro " + Math.round(p.fuel) + "%";
-  $("speed").textContent = Math.round(
-    3.6 * (a ? Math.hypot(a.horizontal, a.vertical - 16 * a.t) : p.v),
+  label("nitro", "Nitro " + Math.round(p.fuel) + "%");
+  label(
+    "speed",
+    Math.round(
+      3.6 * (a ? Math.hypot(a.horizontal, a.vertical - 16 * a.t) : p.v),
+    ),
   );
-  $("toast").textContent =
+  label(
+    "toast",
     countdown > 0
       ? "Largada · " + Math.ceil(countdown)
       : r.until > r.time
@@ -261,7 +270,8 @@ function hud() {
             ? "Rampa em " + Math.ceil(lip - p.s) + " m"
             : p.s > r.road.length - 150
               ? "Chegada em " + Math.ceil(r.road.length - p.s) + " m"
-              : "";
+              : "",
+  );
   $("flight").hidden = !a;
   if (a)
     $("flight").textContent =
@@ -270,11 +280,11 @@ function hud() {
       " m de altura · " +
       Math.ceil(a.range - a.t * a.horizontal) +
       " m até pousar";
-  $("brake").textContent = a ? "Giro" : "Freio";
-  $("boost").textContent = a ? "Parafuso" : "Nitro";
+  label("brake", a ? "Giro" : "Freio");
+  label("boost", a ? "Parafuso" : "Nitro");
 }
 function frame(now) {
-  const elapsed = clamp((now - last) / 1000, 0, 0.12);
+  const elapsed = clamp((now - last) / 1000, 0, 1);
   last = now;
   if (mode === "play") {
     const input = {
@@ -298,9 +308,9 @@ function frame(now) {
     if (r.p.finished) finish();
   }
   if (mode !== "modal")
-    render(r, mode === "garage", now / 1000, elapsed, reset);
+    render(r, mode === "garage", now / 1000, Math.min(elapsed, 0.12), reset);
   reset = false;
-  $("start").disabled = false;
+  if ($("start").disabled) $("start").disabled = false;
   requestAnimationFrame(frame);
 }
 garage();

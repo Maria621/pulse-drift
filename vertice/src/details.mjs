@@ -1,4 +1,4 @@
-import { gapLength } from "./race.mjs?v=3";
+import { gapLength } from "./race.mjs?v=4";
 const pi = Math.PI;
 export function cone(g, a, side) {
   const orange = 0xfa4712;
@@ -93,7 +93,7 @@ export function pine(g, x, y, z, rng) {
   const h = 8 + rng() * 8;
   g.cylinder(0x51392c, x, y + h * 0.36, z, 0.19, 0.35, h * 0.76, 7);
   for (let k = 0; k < 6; k++) {
-    const w = (1 - k * 0.126) * h * 0.23;
+    const w = (1 - k * 0.131) * h * 0.217;
     for (let j = 0; j < 11; j++) {
       const a = (j / 11 + k * 0.13) * Math.PI * 2;
       const branch = (t, d, v) => [
@@ -102,11 +102,20 @@ export function pine(g, x, y, z, rng) {
         z + w * Math.sin(a + t) * d,
       ];
       g.quad(
-        k > 3 || j % 3 === 0 ? 0xd2e0ed : 0x275549,
+        k > 4 || j % 4 === 0
+          ? 0xd2e0ed
+          : [0x193836, 0x24483c, 0x284937, 0x325d50, 0x274639][k],
         branch(0, 0, 0.18),
-        branch(-0.38, 0.65, 0.02),
-        branch(0, 0.96 + rng() * 0.21, -0.041),
-        branch(0.38, 0.66, 0.018),
+        branch(-0.34, 0.72, 0.012),
+        branch(0, 0.86 + rng() * 0.39, -0.014 - rng() * 0.075),
+        branch(0.32, 0.63, 0.028),
+      );
+      g.quad(
+        k > 2 ? 0xe8f3fe : 0xaec5d8,
+        branch(0, 0.095, 0.174),
+        branch(-0.24, 0.65, 0.033),
+        branch(-0.08, 0.81, 0.002),
+        branch(0.26, 0.56, 0.061),
       );
     }
   }

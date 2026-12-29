@@ -7,15 +7,17 @@ export function airflow(canvas) {
   };
   resize();
   window.addEventListener("resize", resize);
-  let intensity = 0;
+  let intensity = 0,
+    painted = false;
   return (p, time, elapsed, menu) => {
     const { width: w, height: h } = canvas;
-    ctx.clearRect(0, 0, w, h);
+    if (painted) ctx.clearRect(0, 0, w, h);
     const target = menu
       ? 0
       : Math.max(0, (p.v - 46) / 28) * (p.boost ? 1 : p.air ? 0.68 : 0.34);
     intensity += (target - intensity) * (1 - Math.exp(-elapsed * 7));
-    if (menu || intensity < 0.02) return;
+    painted = !menu && intensity >= 0.02;
+    if (!painted) return;
     const y = h * (p.air ? 0.33 : 0.394);
     for (let k = 0; k < 48; k++) {
       const phase = (time * (1.44 + intensity) + k * 0.618) % 1;

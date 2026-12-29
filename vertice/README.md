@@ -28,3 +28,11 @@ A partir da raiz do repositório, execute `python -m http.server 8000` e abra `h
 Execute `node --test vertice/tests/*.mjs`. Os testes cobrem os nove pares carro/pista, saltos, concorrentes, controles e manobras.
 
 A distribuição local de Three.js mantém a licença MIT em vendor. Para gerar novamente o módulo a partir da pasta vertice, instale three@0.180.0 e esbuild@0.25.12 e execute `npx esbuild vendor/exports.js --bundle --format=esm --minify --outfile=vendor/three.mjs`.
+
+## GT Series II
+
+O [modo automático](https://maria621.github.io/pulse-drift/vertice/) solicita WebGL 2 com suavização de bordas e densidade de até 1,6 pixel por pixel CSS. Quando o navegador indica uma limitação grave de desempenho ou não fornece WebGL 2, o renderizador em JavaScript usa a mesma pista e as mesmas carrocerias, com até 360 mil pixels, reflexos por vértice e sombras simplificadas.
+
+O [modo WebGL completo](https://maria621.github.io/pulse-drift/vertice/?graphics=full) também aceita WebGL emulado, que pode ser lento. Se WebGL 2 não estiver disponível, permanece a opção por software. Ambos os modos compartilham os recordes locais.
+
+Os modelos usam malhas indexadas. Cada trecho da estrada, margem e encosta é testado contra o campo de visão. Detalhes pequenos da beira da pista ficam restritos aos trechos próximos. A simulação continua em passos de 1/120 s e recupera até um segundo entre quadros. Ao perder o foco, a corrida pausa.

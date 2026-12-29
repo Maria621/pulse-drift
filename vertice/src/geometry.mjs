@@ -16,12 +16,15 @@ export function batch(parent) {
     ry = 0,
     rz = 0,
   ) {
-    if (g.index) g = g.toNonIndexed();
+    if (!g.index)
+      g.setIndex(
+        Array.from({ length: g.attributes.position.count }, (_, i) => i),
+      );
     g.deleteAttribute("uv");
-    g.rotateX(rx);
-    g.rotateY(ry);
-    g.rotateZ(rz);
-    g.translate(x, y, z);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    if (x || y || z) g.translate(x, y, z);
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
     const colors = new Float32Array(n * 3),
@@ -54,7 +57,7 @@ export function batch(parent) {
     add(new T.CylinderGeometry(top, bottom, h, n), col, s, x, y, z, rx, 0, rz);
   }
   function quad(col, a, b, c, d, s = 0) {
-    for (const v of [a, b, c, c, d, a]) {
+    for (const v of [a, b, c, d]) {
       positions.push(v[0], v[1], v[2]);
       colors.push(
         (col >> 16) / 255,
@@ -70,14 +73,29 @@ export function batch(parent) {
       g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
       g.setAttribute("surface", new T.Float32BufferAttribute(kinds, 1));
       g.setAttribute("tint", new T.Float32BufferAttribute(colors, 3));
+      const ids = [];
+      for (let i = 0; i < positions.length / 3; i += 4)
+        ids.push(i, i + 1, i + 2, i + 2, i + 3, i);
+      g.setIndex(ids);
       g.computeVertexNormals();
       parts.push(g);
     }
-    const mesh = new T.Mesh(T.mergeGeometries(parts), material);
+    const geometry = T.mergeGeometries(parts);
+    let flags = 0;
+    for (const kind of geometry.attributes.surface.array) flags |= 1 << kind;
+    const mesh = new T.Mesh(geometry, shaderFor(flags));
     parent.add(mesh);
     return mesh;
   }
-  return { box, ball, cylinder, quad, add, finish };
+  return {
+    box,
+    ball,
+    cylinder,
+    quad,
+    add,
+    finish,
+    populated: () => !!(positions.length || parts.length),
+  };
 }
 export const atlas = { pixels: null };
 function texture(path, save = false) {
@@ -92,7 +110,19 @@ function texture(path, save = false) {
   const pic = new Image();
   pic.onload = () => {
     ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
-    if (save) atlas.pixels = ctx.getImageData(0, 0, 1024, 1024).data;
+    if (save) {
+      atlas.pixels = ctx.getImageData(0, 0, 1024, 1024).data;
+      // Low-pass the luminance on distant surfaces to prevent texture shimmer.
+      atlas.mip = new Uint8Array(256 * 256);
+      for (let y = 0; y < 1024; y += 4)
+        for (let x = 0; x < 1024; x += 4) {
+          let sum = 0;
+          for (let j = 0; j < 4; j++)
+            for (let i = 0; i < 4; i++)
+              sum += atlas.pixels[((y + j) * 1024 + x + i) * 4 + 1];
+          atlas.mip[(y >> 2) * 256 + (x >> 2)] = sum >> 4;
+        }
+    } else atlas.sky = ctx.getImageData(0, 0, 768, 768).data;
     map.needsUpdate = true;
   };
   pic.src = new URL(path, import.meta.url);
@@ -103,12 +133,19 @@ export const uniforms = {
   envMapRoad: { value: texture("../../ruptura/assets/horizons.webp") },
   biome: { value: 0 },
   seconds: { value: 0 },
-  centers: { value: new Float32Array(24) },
 };
-export const material = new T.ShaderMaterial({
-  uniforms,
-  side: T.DoubleSide,
-  vertexShader: `
+// Keep the inner fragment loop small. Cars never sample the ground atlas,
+// and paint reflections are omitted from terrain-only shader programs.
+const variants = new Map();
+function shaderFor(flags) {
+  const variant =
+    (flags & 6 ? 1 : 0) | (flags & 16 ? 2 : 0) | (flags & ~63 ? 4 : 0);
+  if (variants.has(variant)) return variants.get(variant);
+  const material = new T.ShaderMaterial({
+    defines: { COAT: variant & 1, PAVEMENT: variant & 2, LAND: variant & 4 },
+    uniforms,
+    side: T.DoubleSide,
+    vertexShader: `
  attribute vec3 tint;
  attribute float surface;
  varying vec3 vColor,N,P;
@@ -119,10 +156,10 @@ export const material = new T.ShaderMaterial({
  vec4 world=modelMatrix*vec4(position,1.0);
  P=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;
  }`,
-  fragmentShader: `
+    fragmentShader: `
  uniform sampler2D terrain,envMapRoad;
  uniform float biome,seconds;
- uniform vec4 centers[6];
+
  varying vec3 vColor,N,P;
  varying float kind;
  vec3 tile(vec2 pos,vec2 cell){
@@ -134,61 +171,96 @@ export const material = new T.ShaderMaterial({
  vec3 n=normalize(N),eye=normalize(cameraPosition-P);
  if(dot(n,eye)<0.)n=-n;
  vec3 light=normalize(vec3(-.48,.86,.37));
+ #if COAT
  vec3 r=reflect(-eye,n);
+ #endif
  float sun=max(0.,dot(n,light));
- float glint=pow(max(dot(light,r),0.),72.);
+
  float rim=pow(1.-max(0.,dot(n,eye)),3.);
  vec3 c=vColor*(vec3(.59,.62,.69)+vec3(.52,.51,.45)*sun);
  float d=length(cameraPosition-P);
+ #if COAT
  if(kind>.5&&kind<2.5){
+ float glint=pow(max(dot(light,r),0.),72.);
  vec2 uv=vec2(.50+atan(r.x,r.z)*.156,(biome+clamp(.75-r.y*.73,.03,.97))/3.);
  vec3 reflected=texture2D(envMapRoad,uv).rgb;
  vec3 env=mix(vec3(.20,.17,.156)+.08*reflected,reflected,smoothstep(-.16,.04,r.y));
- float strip=smoothstep(.89,.99,cos(r.y*16.+r.x*2.));
+ float strip=smoothstep(.92,.995,cos(r.y*16.+r.x*2.));
+ float horizon=1.-smoothstep(.012,.077,abs(r.y-.018+.055*sin(8.*r.x)));
+ env*=1.-.57*horizon;
  env+=strip*.13;
  if(kind>1.5)c=vColor*.58+env*(.24+.53*rim+.20*max(0.,r.y));
  else{
- c=c*(.70+.38*sun)+env*(.13+rim*.6)+.14*strip*max(0.,n.y);
+ c=c*(.68+.47*sun)+env*(.12+rim*.57)+.17*strip*max(0.,n.y);
+ c+=vColor*(.26*smoothstep(.22,.98,n.y)+.15*smoothstep(.15,.62,r.y));
+ c*=1.-.16*horizon;
+ c+=vec3(1.,.91,.78)*pow(max(0.,dot(light,r)),360.)*.74;
  c*=.78+.27*smoothstep(-.5,.45,n.y);
  }
  c+=glint*.94;
- }else if(kind>2.5&&kind<3.5)c=vColor*1.19;
- else if(kind>3.5&&kind<4.5){
+ }
+ #endif
+ if(kind>2.5&&kind<3.5)c=vColor*1.19;
+ #if PAVEMENT
+ if(kind>3.5&&kind<4.5){
  vec2 p=P.xz*.215;
  vec3 stone=tile(p,vec2(0.));
  float tread=tile(p*.33,vec2(0.)).r;
- float detail=noise(P.xz*vec2(25.,58.))-.5;
+ float detail=(noise(P.xz*vec2(25.,58.))-.5)*(1.-smoothstep(8.,46.,d));
  c*=.60+stone.r*.62+tread*.37+detail*.095;
  c+=vec3(.12,.13,.15)*pow(rim,2.);
- }else if(kind>6.5){
+ }
+ #endif
+ #if LAND
+ if(kind>6.5){
  vec2 face=vec2(P.x*.83+P.z*.68,P.y+.15*P.z);
+ face+=vec2(.58,.76)*sin(P.z*.43+P.x*.33+P.y*.17);
  vec2 cell=kind<7.5?vec2(1.,0.):kind<8.5?vec2(0.,1.):vec2(1.);
  vec3 albedo=tile((kind>8.5?P.xz:face)*.047,cell);
  c=mix(c,albedo*(.53+.6*sun),kind>7.5&&biome!=1.?.28:.62)*(.77+.45*tile(face*.137,cell).g);
+ if(kind<7.5){
+ float strata=sin(1.6*P.y+.27*P.x+.12*P.z+1.4*albedo.g);
+ c*=vec3(1.08,.97,.87)*(.94+.12*strata+.15*smoothstep(.82,1.,strata));
+ } else if(biome>1.5){
+ float ice=smoothstep(.43,.76,abs(n.y)+.42*albedo.r);
+ c=mix(c,vec3(.85,.92,1.)*(.63+.55*sun),ice*.79);
+ }
+ c*=.72+.28*smoothstep(-34.,6.,P.y);
  }else if(kind>5.5){
  float ripple=sin(P.z*1.25+seconds+sin(P.x*1.9)*.41)+sin(P.z*2.21+P.x*.14-seconds);
- c+=vec3(.14,.145,.11)*ripple*.24+pow(max(0.,ripple*.5),12.)*.12;
- }else if(kind>4.5)c=vColor;
- if(abs(kind-4.)<.25||kind<.25){
- float shade=0.;
- for(int j=0;j<6;j++){
- vec4 center=centers[j];
- float dy=max(0.,center.y-P.y);
- vec2 q=P.xz-center.xz-vec2(.14,-.1)*min(dy,3.);
- vec2 axis=vec2(cos(center.w),sin(center.w));
- vec2 footprint=vec2(dot(q,axis),dot(q,vec2(axis.y,-axis.x)));
- float k=length(max(abs(footprint)-vec2(.8,1.75),0.));
- shade=max(shade,(1.-smoothstep(.04,.67+min(dy*.05,1.2),k))*(.74-.43*smoothstep(0.,7.,dy)));
+ float swell=tile(P.xz*vec2(.008,.014)+vec2(seconds*.004,0.),vec2(0.,1.)).g;
+ c*=.73+.48*swell;
+ c+=vec3(.04,.18,.14)*smoothstep(.38,.69,swell)+vec3(.51,.7,.87)*rim*.62;
+ c+=vec3(.14,.145,.11)*ripple*.148+pow(max(0.,ripple*.5),12.)*.19;
  }
- c*=1.-shade;
- }
+ #endif
+ if(kind>4.5&&kind<5.5)c=vColor;
  c=mix(c,vec3(.77,.9,.99),smoothstep(44.,540.,d)*.95);
 
  gl_FragColor=vec4(c,1.);
  }`,
-});
+  });
+  variants.set(variant, material);
+  return material;
+}
 export function group(parent) {
   const g = new T.Group();
   parent.add(g);
   return g;
 }
+
+// Local contact patches only shade pixels under cars, instead of testing six
+// footprints for every fragment on the entire road and scenery.
+export const contactMaterial = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: T.DoubleSide,
+  vertexShader: `varying vec2 xy;
+ void main(){xy=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `varying vec2 xy;
+ void main(){
+ float contact=length(max(abs(xy)-vec2(.86,1.93),0.));
+ float penumbra=length(max(abs(xy-vec2(.34,.2))-vec2(.95,2.04),0.));
+ gl_FragColor=vec4(.024,.022,.041,.61*(1.-smoothstep(.04,.53,contact))+.29*(1.-smoothstep(.07,.34,penumbra)));
+ }`,
+});

@@ -1,5 +1,5 @@
-import { clamp } from "./race.mjs?v=3";
-import { point } from "./map.mjs?v=3";
+import { clamp } from "./race.mjs?v=4";
+import { point } from "./map.mjs?v=4";
 const ease = (t) => t * t * (3 - 2 * t);
 export function follow() {
   let pitch = 0,
