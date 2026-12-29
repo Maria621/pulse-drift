@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Pulse Drift • Vértice 3D</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="sky"></div>
+    <canvas aria-label="Circuito tridimensional"></canvas>
+    <section id="garage">
+      <div class="brand">
+        <small>VÉRTICE　/　SERIES 03</small>
+        <h1>PULSE<br /><em>DRIFT</em></h1>
+      </div>
+      <div class="setup">
+        <div class="picker">
+          <button id="prev" aria-label="Carro anterior">‹</button>
+          <div><b id="model"></b><span id="stats"></span></div>
+          <button id="next" aria-label="Próximo carro">›</button>
+        </div>
+        <div class="picker">
+          <button id="before" aria-label="Pista anterior">‹</button>
+          <div><b id="track"></b><span id="length"></span></div>
+          <button id="after" aria-label="Próxima pista">›</button>
+        </div>
+        <button class="primary" id="start" disabled>INICIAR CORRIDA　▶</button>
+        <button id="help">Como pilotar</button><span id="best"></span>
+      </div>
+    </section>
+    <section id="hud" hidden>
+      <div id="pos"></div>
+      <div class="progress">
+        <span id="sector"></span><progress id="bar" max="1"></progress>
+      </div>
+      <div id="toast"></div>
+      <div id="flight" hidden></div>
+      <div id="dash">
+        <strong id="speed"></strong> km/h<progress
+          id="fuel"
+          max="100"
+        ></progress
+        ><span id="nitro"></span>
+      </div>
+      <div id="leftPad">
+        <button id="left" aria-label="Esquerda">◀</button
+        ><button id="right" aria-label="Direita">▶</button>
+      </div>
+      <div id="rightPad">
+        <button id="brake">Freio</button><button id="boost">Nitro</button>
+      </div>
+    </section>
+    <nav>
+      <button id="sound" aria-label="Som">♫</button
+      ><button id="pause" hidden aria-label="Pausa">Ⅱ</button>
+    </nav>
+    <dialog>
+      <small>PULSE DRIFT　/　VÉRTICE</small>
+      <h2></h2>
+      <p></p>
+      <div id="actions"></div>
+    </dialog>
+    <script type="module" src="src/main.mjs"></script>
+  </body>
+</html>

@@ -1,0 +1,367 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: #45bafb;
+  color: white;
+  overflow: hidden;
+  font:
+    600 16px system-ui,
+    sans-serif;
+  touch-action: none;
+}
+canvas,
+section,
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#sky {
+  top: 0;
+  height: 86vh;
+  background: url(../ruptura/assets/horizons.webp) center top/ max(150vw, 235vh)
+    300% no-repeat;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: #0e192ad9;
+  border: 1px solid #ffffff44;
+  border-radius: 12px;
+  cursor: pointer;
+  min-width: 46px;
+  min-height: 46px;
+  touch-action: none;
+}
+button:hover,
+button:focus-visible,
+button.active,
+button:active {
+  border-color: #5bffe0;
+  background: #174d59;
+}
+button:disabled {
+  opacity: 0.54;
+}
+#garage {
+  background: linear-gradient(90deg, #050f20f7, #08162cde 23%, transparent 62%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4vh;
+  padding: 4vh 6vw;
+}
+h1 {
+  font: 1000 italic min(14vh, 10vw) / 0.81 system-ui;
+  letter-spacing: -0.08em;
+  transform: skewX(-6deg);
+  margin: 2vh 0;
+}
+em {
+  color: #ff5126;
+}
+small {
+  font: bold 13px monospace;
+  color: #70ffe2;
+  letter-spacing: 0.2em;
+}
+.setup {
+  width: min(348px, 35vw);
+  text-align: center;
+}
+.picker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #041226ab;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  padding: 6px;
+}
+.picker button {
+  font-size: 26px;
+}
+.picker span,
+#best {
+  display: block;
+  color: #c8d6e5;
+  font: 500 13px system-ui;
+}
+.primary,
+#boost {
+  background: #59ffda;
+  color: #071935;
+  border: 0;
+  font-weight: 900;
+}
+.primary {
+  width: 100%;
+  height: 54px;
+}
+.primary:hover,
+#boost:active,
+#boost.active {
+  background: white;
+}
+#help {
+  border: none;
+  background: none;
+  font-size: 14px;
+}
+nav {
+  position: fixed;
+  right: 2vw;
+  top: 2.5vh;
+  display: flex;
+  gap: 7px;
+}
+#hud {
+  pointer-events: none;
+  text-shadow: 0 2px 4px #071227;
+  background: linear-gradient(
+    #07142888,
+    transparent 21%,
+    transparent 83%,
+    #08172d80
+  );
+}
+#hud > * {
+  position: absolute;
+  background: #071429d9;
+  border-radius: 12px;
+  padding: 10px 16px;
+}
+#pos {
+  font-size: 22px;
+  left: 2vw;
+  top: 2.5vh;
+  font-style: italic;
+}
+.progress,
+#dash,
+#toast,
+#flight {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.progress {
+  width: min(420px, 46vw);
+  top: 2.5vh;
+  font: 700 14px monospace;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin-top: 7px;
+  accent-color: #65ffe4;
+}
+#toast {
+  top: 14%;
+  color: #ffec8d;
+  font-size: 18px;
+}
+#toast:empty {
+  display: none;
+}
+#flight {
+  top: 24%;
+  font: 700 16px monospace;
+  color: #59ffda;
+}
+#dash {
+  bottom: 2vh;
+  font: 700 13px monospace;
+  width: 168px;
+}
+#speed {
+  font: 900 italic 26px system-ui;
+}
+#nitro {
+  display: block;
+  margin-top: 4px;
+}
+#hud #leftPad,
+#hud #rightPad {
+  bottom: 4vh;
+  display: flex;
+  gap: 8px;
+  background: none;
+  padding: 0;
+  pointer-events: auto;
+}
+#leftPad {
+  left: 3vw;
+}
+#rightPad {
+  right: 3vw;
+}
+#hud button {
+  width: clamp(64px, 7vw, 96px);
+  height: 62px;
+  text-transform: uppercase;
+}
+dialog {
+  border-radius: 22px;
+  border: 1px solid #ffffff40;
+  color: white;
+  background: #081728;
+  width: min(420px, 94vw);
+  padding: 26px;
+}
+dialog::backdrop {
+  background: #07122a88;
+  backdrop-filter: blur(5px);
+}
+dialog p {
+  white-space: pre-line;
+  font-weight: 500;
+  line-height: 1.5;
+}
+#actions {
+  display: grid;
+  gap: 8px;
+}
+@media (max-aspect-ratio: 1/1) {
+  #garage {
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(
+      #081832b0,
+      transparent 30%,
+      transparent 49%,
+      #071328f9 73%
+    );
+    padding: 3vh 0 2vh;
+  }
+  h1 {
+    font-size: min(16vw, 9vh);
+  }
+  .setup {
+    width: min(350px, 92vw);
+  }
+  .picker {
+    margin: 4px 0;
+    padding: 3px;
+  }
+  .progress {
+    top: 10vh;
+    width: 85vw;
+  }
+  #toast {
+    top: 18vh;
+    font-size: 14px;
+  }
+  #flight {
+    font-size: 14px;
+    top: 25vh;
+  }
+  #dash {
+    bottom: 14vh;
+    width: 145px;
+  }
+  #hud button {
+    font-size: 12px;
+    min-width: 0;
+    width: 21vw;
+  }
+  nav {
+    top: 2vh;
+  }
+  #garage small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 550px) {
+  #garage {
+    gap: 0;
+  }
+  h1 {
+    font-size: 10vh;
+    margin: 1vh 0;
+  }
+  .picker {
+    padding: 0;
+    margin: 4px 0;
+  }
+  .primary {
+    height: 45px;
+  }
+  .picker span {
+    font-size: 11px;
+  }
+  #best {
+    display: none;
+  }
+  #toast {
+    top: 17%;
+  }
+  #flight {
+    top: 30%;
+  }
+  #hud > * {
+    padding: 5px 9px;
+  }
+  #hud button {
+    height: 46px;
+    font-size: 13px;
+  }
+  #dash {
+    font-size: 11px;
+  }
+  #speed {
+    font-size: 18px;
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  #hud #dash {
+    bottom: auto;
+    left: 2vw;
+    top: calc(2.5vh + 60px);
+    transform: none;
+    width: 126px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #hud #dash {
+    bottom: 13vh;
+    padding: 4px 12px;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #hud #dash {
+    top: 14vh;
+    width: 102px;
+  }
+  #hud #toast {
+    top: 18vh;
+    font-size: 13px;
+  }
+  #flight {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  #hud #flight {
+    font-size: 12px;
+  }
+  #garage small {
+    font-size: 8px;
+  }
+  #hud #toast {
+    font-size: 12px;
+  }
+  #garage #best {
+    display: none;
+  }
+}

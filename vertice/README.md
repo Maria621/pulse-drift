@@ -1,0 +1,28 @@
+# Pulse Drift • Vértice
+
+[Jogar no GitHub Pages](https://maria621.github.io/pulse-drift/vertice/)
+
+Corrida arcade com cinco pilotos controlados pelo jogo. Escolha um carro e um circuito. O menor tempo de cada pista fica salvo no navegador.
+
+| Ação | Teclado | Toque |
+|---|---|---|
+| Direção | A/D ou setas | ◀ e ▶ |
+| Freio | S ou ↓ | Freio |
+| Nitro | Espaço | Nitro |
+| Giro no ar | Q | Giro |
+| Parafuso | E | Parafuso |
+| Pausa | Esc ou P | Ⅱ |
+
+## Escala e simulação
+
+Uma unidade de cena corresponde a um metro. A simulação avança a 120 Hz. O percurso é parametrizado pela distância horizontal ao longo da linha central. A velocidade horizontal na subida leva em conta a inclinação. A saída da rampa define as componentes horizontal e vertical da velocidade. O arco usa gravidade de jogo de 16 m/s². A assistência na rampa limita a velocidade a 43–63 m/s para manter a aterrissagem no trecho reto. A altura é medida a partir do piso de destino. O indicador de distância informa quanto falta na horizontal até o pouso.
+
+Os rivais usam as mesmas regras de movimento, contato, nitro e voo. Avaliam espaço para ultrapassar, tráfego à frente e curvatura da pista. Não há multiplayer.
+
+## Código e testes
+
+A partir da raiz do repositório, execute `python -m http.server 8000` e abra `http://localhost:8000/vertice/`. O céu usa o panorama compartilhado em `ruptura/assets/horizons.webp`. Carros, pistas, relevo próximo e decoração são malhas geradas em execução. A câmera é perspectiva. Navegadores sem WebGL 2 usam rasterização por software em resolução reduzida, sem o mesmo nível de reflexos.
+
+Execute `node --test vertice/tests/*.mjs`. Os testes cobrem os nove pares carro/pista, saltos, concorrentes, controles e manobras.
+
+A distribuição local de Three.js mantém a licença MIT em vendor. Para gerar novamente o módulo a partir da pasta vertice, instale three@0.180.0 e esbuild@0.25.12 e execute `npx esbuild vendor/exports.js --bundle --format=esm --minify --outfile=vendor/three.mjs`.
