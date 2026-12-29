@@ -134,35 +134,88 @@ export function race(index, model = 0) {
 }
 export const rank = (r) =>
   1 + r.cars.filter((c) => c !== r.p && (c.finished || c.s > r.p.s)).length;
+export function paint(c) {
+  return c.id > 2
+    ? [0xffffff, 0x75e815, 0x9740e8][c.id - 3]
+    : models[c.model].color;
+}
+// Keep the field competitive through throttle alone, never by moving a car.
+const drivers = [
+  null,
+  { pace: -3.1, attack: 15, reserve: 18 },
+  { pace: -2.2, attack: 18, reserve: 24 },
+  { pace: -1.4, attack: 24, reserve: 12 },
+  { pace: -0.9, attack: 21, reserve: 30 },
+  { pace: -0.45, attack: 28, reserve: 16 },
+];
+function cruisingSpeed(r, c) {
+  const gap = r.p.s - c.s;
+  const pressure = clamp(gap * 0.16, -10, 10);
+  const base = models[r.p.model].limit;
+  return base + drivers[c.id].pace + pressure;
+}
 export function rival(r, c) {
+  const driver = drivers[c.id];
   const others = r.cars.filter((o) => o !== c && !o.finished);
-  const front = others.find(
-    (o) => o.s > c.s && o.s < c.s + 24 && Math.abs(o.x - c.x) < 2.65,
-  );
-  c.cool -= dt;
-  if (c.cool <= 0) {
-    const lanes = [-4.8, -1.6, 1.6, 4.8];
-    const apex = Math.sign(r.road.at(c.s + 28).curve) * 3;
-    const cost = (l) =>
-      Math.abs(c.x - l) * 0.38 +
-      Math.abs(l - apex) * 0.42 +
-      others.reduce(
-        (a, o) =>
-          a +
-          (o.s > c.s - 5 && o.s < c.s + 29 && Math.abs(o.x - l) < 2.35 ? 9 : 0),
-        0,
-      );
-    c.goal = lanes.sort((a, b) => cost(a) - cost(b))[0];
-    c.cool = front ? 0.31 : 0.76;
+  let front = null;
+  for (const o of others) {
+    if (
+      o.s > c.s &&
+      o.s - c.s < driver.attack &&
+      Math.abs(o.x - c.x) < 2.5 &&
+      (!front || o.s < front.s)
+    )
+      front = o;
   }
+  c.cool -= dt;
+  if (
+    c.cool <= 0 ||
+    (front && Math.abs(c.goal - front.x) < 2.45 && front.s - c.s < 14)
+  ) {
+    const apex = Math.sign(r.road.at(c.s + 32).curve) * 3;
+    let best = Infinity;
+    for (const lane of [-4.95, -1.65, 1.65, 4.95]) {
+      let cost = Math.abs(c.x - lane) * 0.39 + Math.abs(lane - apex) * 0.27;
+      if (c.goal === lane) cost -= 0.75;
+      for (const o of others) {
+        const ds = o.s - c.s,
+          closing = c.v - o.v;
+        if (ds < -11 || ds > 38) continue;
+        const predicted = ds - closing * 0.68;
+        if (Math.abs(o.x - lane) < 2.48) {
+          if (Math.abs(ds) < 7 || Math.abs(predicted) < 8) cost += 35;
+          else if (ds > 0 && ds < driver.attack) cost += 13;
+        }
+        if (o.id && o.goal === lane && Math.abs(ds) < 10) cost += 4;
+      }
+      if (cost < best) {
+        c.goal = lane;
+        best = cost;
+      }
+    }
+    c.cool = front ? 0.21 : 0.43;
+  }
+  const gap = r.p.s - c.s;
+  const launching = r.time < 1.6 && c.id % 2 === 0;
+  const sprint = r.road.length - c.s < 155;
+  const attack =
+    (gap > 3 && gap < 55) || others.some((o) => o.s > c.s && o.s < c.s + 13);
+  const open = !front || Math.abs(front.x - c.x) > 2.28;
+  const ramp = r.road.lips.some((s) => s >= c.s && s - c.s <= 64);
+  const canSpend = c.fuel > (sprint ? 0 : driver.reserve);
+  if (!open || ramp || c.air || c.fuel <= 1) c.pass = 0;
+  else if (c.pass > 0) c.pass -= dt;
+  else if (canSpend && (sprint || launching || attack || gap > 55))
+    c.pass = sprint ? 2 : launching ? 0.66 : 0.84;
+  const grip = models[c.model].grip;
   return {
     steer: clamp(
-      (c.goal - c.x) * 0.48 + c.v * c.v * r.road.at(c.s).curve * 0.019,
+      ((c.goal - c.x) * 0.52 + c.v * c.v * r.road.at(c.s).curve * 0.019) / grip,
       -1,
       1,
     ),
-    brake: front && front.s - c.s < 7 && c.v > front.v,
-    boost: !front && c.fuel > 6 && Math.sin(r.time * 1.31 + c.id * 4) > 0.42,
+    brake: !!front && front.s - c.s < 5.6 && c.v > front.v + 1,
+    boost: c.pass > 0,
   };
 }
 function note(r, text) {
@@ -191,13 +244,13 @@ function advance(r, c, input) {
         !o.finished,
     );
     c.boost = !!input.boost && c.fuel > 0 && !input.brake;
-    const max = player ? m.limit : 51 + c.id * 1.19;
+    const max = player ? m.limit : cruisingSpeed(r, c);
     const target = input.brake
       ? 23
       : max +
         (c.boost ? 14 : 0) +
         (drafting ? 3 : 0) -
-        Math.abs(here.curve) * (player ? 135 : 355);
+        Math.abs(here.curve) * (player ? 135 : 175);
     c.v +=
       clamp((target - c.v) * 1.7, -29, (c.boost ? 24 : 15) - here.slope * 5) *
       dt;
@@ -223,7 +276,7 @@ function advance(r, c, input) {
     c.s = a.lip + a.horizontal * a.t;
     c.y = road.rise + a.vertical * a.t - (G * a.t * a.t) / 2;
     c.pitch = Math.atan2(a.vertical - G * a.t, a.horizontal) * 0.78;
-    if (!player && c.id % 2 && a.t > 0.55) trick(c, "roll");
+    if (!player && a.t > 0.55) trick(c, c.id % 2 ? "roll" : "spin");
     if (a.move) {
       const u = clamp((a.t - a.start) / 1.24, 0, 1);
       c[a.move] = 2 * Math.PI * u * u * (3 - 2 * u);
@@ -276,15 +329,14 @@ export function step(r, input) {
         o.id <= c.id ||
         c.finished ||
         o.finished ||
-        c.air ||
-        o.air ||
+        ((c.air || o.air) && Math.abs(c.y - o.y) > 1.8) ||
         Math.abs(c.x - o.x) > 2.04 ||
         Math.abs(c.s - o.s) > 4.34
       )
         continue;
       const rear = c.s < o.s ? c : o,
         front = c === rear ? o : c;
-      if (Math.abs(c.s - o.s) > 3.35 && rear.v > front.v) {
+      if (!c.air && !o.air && Math.abs(c.s - o.s) > 3.35 && rear.v > front.v) {
         const speed = rear.v;
         rear.v = Math.max(20, front.v - 2);
         front.v = Math.max(front.v, speed - 0.8);
@@ -292,10 +344,18 @@ export function step(r, input) {
       } else {
         const push =
           Math.sign(c.x - o.x || 1) * (2.06 - Math.abs(c.x - o.x)) * 0.5;
-        c.x += push;
-        o.x -= push;
+        // Preserve flight distance and slide apart within the guardrails.
+        const center = clamp((c.x + o.x) / 2, -5.62, 5.62);
+        const separation = Math.sign(c.x - o.x || 1) * 1.03;
+        c.x = center + separation;
+        o.x = center - separation;
         c.vx += push * 5;
         o.vx -= push * 5;
       }
     }
+}
+
+// Keep finish times fixed while cars coast clear of the line.
+export function displayDistance(r, c) {
+  return c.s + (c.finished ? Math.min(145, (r.time - c.finished) * c.v) : 0);
 }

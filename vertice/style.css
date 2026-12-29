@@ -365,3 +365,68 @@ dialog p {
     display: none;
   }
 }
+#hud #radar {
+  top: calc(2.5vh + 58px);
+  right: 2vw;
+  width: 94px;
+  padding: 9px 6px 6px;
+  background: #07152be0;
+  border: 1px solid #ffffff47;
+  font: 700 12px monospace;
+  text-align: center;
+}
+#field {
+  height: 116px;
+  position: relative;
+  border-inline: 1px solid #ffffff55;
+  background: linear-gradient(
+    transparent 49.5%,
+    #8ed5ec66 50%,
+    transparent 50.6%
+  );
+}
+#field i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border: 1px solid #ffffffad;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #000;
+}
+#field .you {
+  width: 12px;
+  height: 14px;
+  border: 2px solid white;
+  border-radius: 6px 6px 3px 3px;
+  z-index: 2;
+}
+#field .done {
+  opacity: 0.55;
+  border-radius: 0;
+}
+#gap {
+  display: block;
+  margin-top: 6px;
+  color: #beffef;
+}
+@media (max-aspect-ratio: 1/1) {
+  #hud #radar {
+    top: 32vh;
+    width: 68px;
+    padding: 5px;
+    font-size: 11px;
+  }
+  #field {
+    height: 94px;
+  }
+}
+@media (max-height: 520px) {
+  #hud #radar {
+    width: 75px;
+    padding: 5px;
+  }
+  #field {
+    height: 72px;
+  }
+}

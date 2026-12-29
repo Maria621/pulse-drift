@@ -1,5 +1,15 @@
-import { race, rank, step, trick, tracks, models, dt, clamp } from "./race.mjs";
-import { view } from "./view.mjs";
+import {
+  paint,
+  race,
+  rank,
+  step,
+  trick,
+  tracks,
+  models,
+  dt,
+  clamp,
+} from "./race.mjs?v=2";
+import { view } from "./view.mjs?v=2";
 import { activate, effect, motor } from "./audio.mjs";
 const $ = (id) => document.getElementById(id);
 const dlg = document.querySelector("dialog");
@@ -139,7 +149,7 @@ $("sound").onclick = () => {
 $("help").onclick = () =>
   modal(
     "Como pilotar",
-    "O carro acelera sozinho. Use A/D ou as setas para virar e S para frear. Pegue o vácuo atrás dos rivais para recarregar o nitro e segure Espaço para ultrapassar.\n\nAs faixas verdes levam às rampas. No ar, use Q para girar ou E para fazer um parafuso. Cada manobra completa rende 32 de nitro. O anel verde marca o pouso.\n\nNo celular, use os controles na tela.",
+    "O carro acelera sozinho. Use A/D ou as setas para virar e S para frear. Pegue o vácuo atrás dos rivais para recarregar o nitro e segure Espaço para ultrapassar.\n\nAs faixas verdes levam às rampas. No ar, use Q para girar ou E para fazer um parafuso. Cada manobra completa rende 32 de nitro. O anel verde marca o pouso.\n\nO radar mostra sua posição com uma borda branca. ▲ indica o rival mais próximo à frente e ▼ indica que ele vem atrás.\n\nNo celular, use os controles na tela.",
     [["Voltar", garage]],
   );
 $("start").onclick = start;
@@ -196,7 +206,34 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
   if (keys[e.code]) release(keys[e.code]);
 });
+const markers = Array.from({ length: 6 }, (_, id) => {
+  const dot = document.createElement("i");
+  dot.className = id ? "opponent" : "you";
+  $("field").append(dot);
+  return dot;
+});
+function radar() {
+  const p = r.p;
+  let closest = Infinity;
+  for (const c of r.cars) {
+    const dot = markers[c.id],
+      gap = c.s - p.s;
+    if (c !== p && !c.finished && Math.abs(gap) < Math.abs(closest))
+      closest = gap;
+    // Preserve lateral spacing while compressing the long straights.
+    dot.style.left = 50 + c.x * 6 + "%";
+    dot.style.top = 50 - 46 * Math.tanh(gap / 34) + "%";
+    dot.style.backgroundColor = "#" + paint(c).toString(16).padStart(6, "0");
+    dot.classList.toggle("done", Boolean(c.finished));
+  }
+  $("gap").textContent = !Number.isFinite(closest)
+    ? "Chegaram"
+    : Math.abs(closest) < 2.2
+      ? "Ao lado"
+      : (closest > 0 ? "▲ " : "▼ ") + Math.round(Math.abs(closest)) + " m";
+}
 function hud() {
+  radar();
   const p = r.p,
     a = p.air,
     lip = r.road.lips.find((s) => s > p.s);

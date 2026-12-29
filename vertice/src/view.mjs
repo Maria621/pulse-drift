@@ -3,7 +3,7 @@ import { batch, group } from "./geometry.mjs";
 import { world, point } from "./map.mjs";
 import { car } from "./car.mjs";
 import { software } from "./cpu.mjs";
-import { models, clamp } from "./race.mjs";
+import { paint, clamp, displayDistance } from "./race.mjs?v=2";
 export function view(canvas) {
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
   const gpu = context
@@ -48,14 +48,7 @@ export function view(canvas) {
         }
       }
       objects = r.cars.map((c) => {
-        const model = car(
-          scene,
-          c.model,
-          c.id > 2
-            ? [0xffffff, 0x75e815, 0x9740e8][c.id - 3]
-            : models[c.model].color,
-          !c.id,
-        );
+        const model = car(scene, c.model, paint(c), !c.id);
         const g = batch(scene);
         g.add(
           new T.CircleGeometry(1, 24).scale(1.26, 2.56, 1),
@@ -88,12 +81,15 @@ export function view(canvas) {
     animate(p.s, time);
     for (const c of r.cars) {
       const { body, jets, shadow } = objects[c.id];
-      const at = road.at(c.s);
-      body.visible = c.s > p.s - 2.65 && c.s < p.s + 300 && !c.finished;
+      const distance = displayDistance(r, c),
+        at = road.at(distance);
+      body.visible = distance > p.s - 24 && distance < p.s + 560;
       if (!c.id) body.visible = true;
       shadow.visible = body.visible && !at.gap;
       jets.visible = c.boost;
-      body.position.set(...point(at, c.x, c.y - at.y + 0.046));
+      body.position.set(
+        ...point(at, c.x, (c.finished ? 0 : c.y - at.y) + 0.046),
+      );
       body.rotation.set(
         c.pitch,
         -at.angle - c.yaw + c.spin,

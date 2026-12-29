@@ -27,6 +27,7 @@ test("a crash gives temporary immunity", () => {
 
 test("turbo consumes a charge, protects the car and expires", () => {
   const r = newRace();
+  r.next = FINISH; // Keep random energy pickups out of the expiry test.
   assert.ok(turbo(r));
   r.objects.push(encounter("car"));
   assert.deepEqual(tick(r), ["break"]);
